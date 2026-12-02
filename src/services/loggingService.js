@@ -11,7 +11,7 @@ import {
   splitComparisonFields,
 } from '../utils/logging/logEmbeds.js';
 
-const LOG_DESTINATIONS = ['audit', 'applications', 'reports'];
+const LOG_DESTINATIONS = ['audit'];
 
 const EVENT_TYPES = {
   MODERATION_BAN: 'moderation.ban',
@@ -142,20 +142,12 @@ const EVENT_ICONS = {
   'report.file': '🚨',
 };
 
-const CATEGORY_DESTINATION = {
-  application: 'applications',
-  report: 'reports',
-};
+const CATEGORY_DESTINATION = {};
 
 export function resolveLogChannel(config, destination) {
+  if (destination !== 'audit') return null;
   const channels = config?.logging?.channels || {};
-  if (destination && channels[destination]) {
-    return channels[destination];
-  }
-  if (destination === 'audit') {
-    return channels.audit ?? config?.logging?.channelId ?? config?.logChannelId ?? null;
-  }
-  return channels[destination] ?? null;
+  return channels.audit ?? config?.logging?.channelId ?? config?.logChannelId ?? null;
 }
 
 export function getIgnoreList(config) {
@@ -355,7 +347,7 @@ export async function getLoggingStatus(client, guildId) {
 
   return {
     enabled: logging.enabled || false,
-    channels: logging.channels || { audit: null, applications: null, reports: null },
+    channels: { audit: logging.channels?.audit ?? config.logChannelId ?? null },
     channelId: logging.channels?.audit ?? null,
     ignore: getIgnoreList(config),
     enabledEvents: logging.enabledEvents || {},
@@ -401,18 +393,19 @@ export async function setLogChannel(client, guildId, destination, channelId) {
     const config = await getGuildConfig(client, guildId);
     const logging = {
       ...config.logging,
-      channels: { ...(config.logging?.channels || {}), [destination]: channelId },
+      enabled: Boolean(channelId),
+      channels: { ...(config.logging?.channels || {}), audit: channelId || null },
     };
 
-    if (channelId) {
-      logging.enabled = true;
-    }
-
-    await updateGuildConfig(client, guildId, { logging });
+    await updateGuildConfig(client, guildId, {
+      logging,
+      logChannelId: channelId || null,
+      enableLogging: Boolean(channelId),
+    });
     return true;
   } catch (error) {
-    logger.error('Error setting log channel:', error);
-    return false;
+    logger.error('Error setting audit log channel:', error);
+    throw error;
   }
 }
 
@@ -461,10 +454,7 @@ export async function updateIgnoreList(client, guildId, { action, type, id }) {
 }
 
 export function resolveApplicationLogChannel(config, roleSettings = {}, appSettings = {}) {
-  return roleSettings.logChannelId
-    || config?.logging?.channels?.applications
-    || appSettings.logChannelId
-    || null;
+  return null;
 }
 
 export { EVENT_TYPES, EVENT_COLORS, EVENT_ICONS, LOG_DESTINATIONS };
