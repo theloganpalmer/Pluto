@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, PermissionFlagsBits, PermissionsBitField, ChannelType, MessageFlags } from 'discord.js';
 import { createEmbed, successEmbed } from '../../utils/embeds.js';
-import { logEvent } from '../../utils/moderation.js';
+import { logModerationAction } from '../../utils/moderation.js';
 import { logger } from '../../utils/logger.js';
 import { getColor } from '../../config/bot.js';
 
@@ -45,7 +45,7 @@ export default {
       const deleted = await channel.bulkDelete(fetched, true);
       const deletedCount = deleted.size;
 
-      await logEvent({
+      const caseId = await logModerationAction({
         client,
         guild: interaction.guild,
         event: {
@@ -66,7 +66,7 @@ export default {
         embeds: [
           successEmbed(
             "Messages Purged",
-            `Deleted ${deletedCount} messages in ${channel}.`,
+            `Deleted ${deletedCount} messages in ${channel}.\n**Case ID:** #${caseId}`,
           ),
         ],
         flags: MessageFlags.Ephemeral,
