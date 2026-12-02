@@ -232,10 +232,8 @@ function prepareCommandsForRegistration(commands) {
 async function registerGlobalCommands(client, clientId, commands, totalSubcommands) {
     if (!clientId) throw new Error('CLIENT_ID is required for global slash command registration');
 
-    const rest = client.rest;
-    if (!rest || typeof rest.put !== 'function') {
-        throw new Error('Discord REST client is unavailable; cannot register global slash commands');
-    }
+    const token = client.config?.bot?.token;
+    if (!token) throw new Error('Bot token is unavailable; cannot register global slash commands');
 
     logger.info(`Preparing to register ${totalSubcommands + commands.length} global commands`);
     logger.info('Validating commands before registration...');
@@ -243,35 +241,54 @@ async function registerGlobalCommands(client, clientId, commands, totalSubcomman
     logger.info('Command validation passed');
 
     const commandsToRegister = prepareCommandsForRegistration(commands);
-    const registrationRoute = `/applications/${clientId}/commands`;
+    const registrationUrl = `https://discord.com/api/v10/applications/${clientId}/commands`;
     const registrationStartedAt = Date.now();
 
-    logger.info(`Sending global command registration request for ${commandsToRegister.length} commands to Discord via discord.js REST...`);
+    logger.info(`[SLASH-REG] Sending ${commandsToRegister.length} global commands using native fetch (15s hard timeout)...`);
 
+    let response;
     try {
-        const registeredCommands = await rest.put(registrationRoute, {
-            body: commandsToRegister,
+        response = await fetch(registrationUrl, {
+            method: 'PUT',
+            headers: {
+                Authorization: `Bot ${token}`,
+                'Content-Type': 'application/json',
+                'User-Agent': 'DiscordBot (Pluto, 1.0)',
+            },
+            body: JSON.stringify(commandsToRegister),
+            signal: AbortSignal.timeout(15000),
         });
-
-        if (!Array.isArray(registeredCommands)) {
-            throw new Error('Discord returned an invalid response while registering global slash commands');
-        }
-
-        const returnedNames = registeredCommands.map(command => command.name).filter(Boolean);
-        logger.info(`Discord accepted global command registration in ${Date.now() - registrationStartedAt}ms; returned ${registeredCommands.length} command objects`);
-        logger.info(`Discord confirms ${returnedNames.length} global commands: ${returnedNames.join(', ')}`);
-
-        if (returnedNames.length !== commandsToRegister.length) {
-            logger.warn(`Global registration response count mismatch: sent ${commandsToRegister.length}, received ${returnedNames.length}`);
-        }
-
-        logger.info('Global slash command registration completed successfully. Commands are now registered globally and will propagate to Pluto servers.');
+        logger.info(`[SLASH-REG] Discord HTTP response received after ${Date.now() - registrationStartedAt}ms (status ${response.status}).`);
     } catch (error) {
-        const status = error.status ?? error.statusCode ?? 'unknown';
-        const code = error.code ?? 'none';
-        const apiMessage = error.rawError?.message ?? error.message ?? String(error);
-        logger.error(`Global slash command registration failed after ${Date.now() - registrationStartedAt}ms (HTTP ${status}, Discord code ${code}): ${apiMessage}`);
+        logger.error(`[SLASH-REG] Network request failed after ${Date.now() - registrationStartedAt}ms: ${error.name}: ${error.message}`);
         throw error;
+    }
+
+    const responseText = await response.text();
+    let responseBody;
+    try {
+        responseBody = responseText ? JSON.parse(responseText) : null;
+    } catch {
+        responseBody = responseText;
+    }
+
+    if (!response.ok) {
+        const details = typeof responseBody === 'object' && responseBody
+            ? JSON.stringify(responseBody)
+            : String(responseBody ?? 'No response body');
+        logger.error(`[SLASH-REG] Discord rejected global command registration after ${Date.now() - registrationStartedAt}ms (HTTP ${response.status}): ${details}`);
+        throw new Error(`Discord global command registration failed with HTTP ${response.status}: ${details}`);
+    }
+
+    if (!Array.isArray(responseBody)) {
+        logger.error(`[SLASH-REG] Discord returned an unexpected response after ${Date.now() - registrationStartedAt}ms: ${responseText.slice(0, 1000)}`);
+        throw new Error('Discord returned an invalid response while registering global slash commands');
+    }
+
+    const returnedNames = responseBody.map(command => command.name).filter(Boolean);
+    logger.info(`[SLASH-REG] SUCCESS in ${Date.now() - registrationStartedAt}ms. Discord returned ${responseBody.length} command objects: ${returnedNames.join(', ')}`);
+    if (returnedNames.length !== commandsToRegister.length) {
+        logger.warn(`[SLASH-REG] Response count mismatch: sent ${commandsToRegister.length}, received ${returnedNames.length}`);
     }
 }
 
