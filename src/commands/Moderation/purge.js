@@ -16,8 +16,9 @@ export default {
         .setDescription("Number of messages (1-100)")
         .setRequired(true),
     )
-.setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
+,
   category: "moderation",
+    requiredPermissions: PermissionFlagsBits.ManageMessages,
   abuseProtection: { maxAttempts: 5, windowMs: 60_000 },
 
   async execute(interaction, config, client) {
