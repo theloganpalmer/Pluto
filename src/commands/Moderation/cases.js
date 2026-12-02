@@ -19,7 +19,11 @@ export default {
                     { name: 'Kicks', value: 'Member Kicked' },
                     { name: 'Timeouts', value: 'Member Timed Out' },
                     { name: 'Warnings', value: 'User Warned' },
-                    { name: 'Softbans', value: 'Member Softbanned' }
+                    { name: 'Softbans', value: 'Member Softbanned' },
+                    { name: 'Purges', value: 'Messages Purged' },
+                    { name: 'Channel Locks', value: 'Channel Locked' },
+                    { name: 'Channel Unlocks', value: 'Channel Unlocked' },
+                    { name: 'Slowmode Changes', value: 'Channel Slowmode Updated' }
                 )
         )
         .addUserOption(option =>
