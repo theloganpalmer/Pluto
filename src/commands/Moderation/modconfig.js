@@ -5,8 +5,23 @@ import {
 } from 'discord.js';
 import { createEmbed, successEmbed, infoEmbed } from '../../utils/embeds.js';
 import { getGuildConfig, updateGuildConfig } from '../../services/config/guildConfig.js';
+import { logEvent } from '../../utils/moderation.js';
 
-function canManageSettings(member, guild, config) {
+async function auditConfigChange(client, guild, interaction, reason) {
+  await logEvent({
+    client,
+    guild,
+    event: {
+      action: 'Moderation Config Updated',
+      target: `Moderation settings (${guild.name})`,
+      executor: `${interaction.user.tag} (${interaction.user.id})`,
+      reason,
+      metadata: { moderatorId: interaction.user.id, configChange: reason },
+    },
+  });
+}
+
+function canManageSettings(member, guild) {
   return guild.ownerId === member.id || member.permissions.has(PermissionFlagsBits.Administrator)
     || member.permissions.has(PermissionFlagsBits.ManageGuild);
 }
@@ -32,7 +47,7 @@ export default {
   async execute(interaction, _config, client) {
     if (!interaction.guild) return;
     const current = await getGuildConfig(client, interaction.guild.id);
-    if (!canManageSettings(interaction.member, interaction.guild, current)) {
+    if (!canManageSettings(interaction.member, interaction.guild)) {
       return interaction.reply({ embeds: [infoEmbed('Permission Required', 'Only the server owner or administrators with Manage Server can change moderation settings.')], flags: MessageFlags.Ephemeral });
     }
 
@@ -45,6 +60,7 @@ export default {
       else roles.delete(role.id);
       const managerRoles = [...roles];
       await updateGuildConfig(client, interaction.guild.id, { managerRoles });
+      await auditConfigChange(client, interaction.guild, interaction, `${sub === 'manager-add' ? 'Added' : 'Removed'} manager role ${role.name} (${role.id})`);
       return interaction.reply({
         embeds: [successEmbed(sub === 'manager-add' ? 'Manager Role Added' : 'Manager Role Removed',
           sub === 'manager-add' ? `${role} can now manage moderation settings and use moderation commands.` : `${role} was removed from the manager role list.`)],
@@ -63,6 +79,7 @@ export default {
     if (sub === 'dm-notices') {
       const enabled = interaction.options.getBoolean('enabled', true);
       await updateGuildConfig(client, interaction.guild.id, { moderationDms: enabled });
+      await auditConfigChange(client, interaction.guild, interaction, `Automatic moderation DMs ${enabled ? 'enabled' : 'disabled'}`);
       return interaction.reply({
         embeds: [successEmbed('Moderation DMs Updated', enabled ? 'Automatic moderation notices are enabled.' : 'Automatic moderation notices are disabled.')],
         flags: MessageFlags.Ephemeral,
@@ -72,6 +89,7 @@ export default {
     if (sub === 'moderator-role') {
       const role = interaction.options.getRole('role');
       await updateGuildConfig(client, interaction.guild.id, { modRole: role?.id ?? null });
+      await auditConfigChange(client, interaction.guild, interaction, `Primary moderator role ${role ? `set to ${role.name} (${role.id})` : 'cleared'}`);
       return interaction.reply({
         embeds: [successEmbed('Moderator Role Updated', role ? `${role} is now the primary moderator role.` : 'The primary moderator role has been cleared.')],
         flags: MessageFlags.Ephemeral,
