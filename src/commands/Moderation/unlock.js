@@ -59,7 +59,8 @@ export default {
                     executor: `${interaction.user.tag} (${interaction.user.id})`,
                     metadata: {
                         channelId: channel.id,
-                        category: channel.parent?.name || 'None'
+                        category: channel.parent?.name || 'None',
+                        moderatorId: interaction.user.id
                     }
                 }
             });
