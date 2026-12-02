@@ -9,6 +9,14 @@ const __dirname = dirname(__filename);
 
 const interactionTypes = ['buttons', 'selectMenus', 'modals'];
 
+// Only load interactive components that belong to moderation, logging, or DM workflows.
+const ALLOWED_INTERACTION_PATH = /(^|[\\/._-])(moderation|moderationlogs|logging|logs|dm|dms|directmessage|directmessages)([\\/._-]|$)/i;
+const MODERATION_ACTION_FILE = /(^|[\\/._-])(case|warn|warning|ban|unban|kick|softban|timeout|untimeout|purge|lock|unlock|massban|masskick|modconfig|moderator|manager)([\\/._-]|$)/i;
+
+function isAllowedInteraction(relativePath) {
+  return ALLOWED_INTERACTION_PATH.test(relativePath) || MODERATION_ACTION_FILE.test(relativePath);
+}
+
 async function getAllInteractionFiles(directory, fileList = []) {
   const entries = await readdir(directory, { withFileTypes: true });
 
@@ -39,6 +47,11 @@ export default async (client) => {
         for (const filePath of interactionFiles) {
           const relativePath = filePath.slice(interactionsPath.length + 1).replace(/\\/g, '/');
           const fileName = relativePath.split('/').pop();
+
+          if (!isAllowedInteraction(relativePath)) {
+            logger.debug(`Skipping non-moderation interaction: ${relativePath}`);
+            continue;
+          }
 
           try {
             const module = await import(pathToFileURL(filePath).href);
