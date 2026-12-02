@@ -38,7 +38,8 @@ class WarningService {
     };
 
     warnings.push(warning);
-    await setInDb(key, warnings);
+    const saved = await setInDb(key, warnings);
+    if (!saved) throw createError('Warning write failed', ErrorTypes.DATABASE, 'Could not save this warning. Please try again.', { guildId, userId, service: 'warningService', operation: 'addWarning' });
 
     logger.info(`Warning added: ${userId} in ${guildId} by ${moderatorId}`);
 
@@ -77,7 +78,8 @@ class WarningService {
     }
 
     warnings[index].status = 'deleted';
-    await setInDb(key, warnings);
+    const saved = await setInDb(key, warnings);
+    if (!saved) throw createError('Warning update failed', ErrorTypes.DATABASE, 'Could not delete this warning. Please try again.', { guildId, userId, warningId, service: 'warningService', operation: 'removeWarning' });
 
     logger.info(`Warning removed: ${warningId} for ${userId} in ${guildId}`);
     return { removed: true };
@@ -88,7 +90,8 @@ class WarningService {
     const warnings = await getFromDb(key, []);
     const count = warnings.length;
 
-    await setInDb(key, []);
+    const saved = await setInDb(key, []);
+    if (!saved) throw createError('Warning clear failed', ErrorTypes.DATABASE, 'Could not clear warnings. Please try again.', { guildId, userId, service: 'warningService', operation: 'clearWarnings' });
 
     logger.info(`Warnings cleared for ${userId} in ${guildId} (${count} removed)`);
     return { count };
