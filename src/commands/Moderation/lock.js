@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, PermissionFlagsBits, PermissionsBitField, ChannelType } from 'discord.js';
 import { createEmbed, successEmbed, infoEmbed, warningEmbed } from '../../utils/embeds.js';
-import { logEvent } from '../../utils/moderation.js';
+import { logModerationAction } from '../../utils/moderation.js';
 import { logger } from '../../utils/logger.js';
 import { getColor } from '../../config/bot.js';
 
@@ -42,7 +42,7 @@ export default {
 { type: 0, reason: `Channel locked by ${interaction.user.tag}` },
       );
 
-      await logEvent({
+      const caseId = await logModerationAction({
         client,
         guild: interaction.guild,
         event: {
@@ -61,7 +61,7 @@ export default {
         embeds: [
           successEmbed(
             `🔒 **Channel Locked**`,
-            `${channel} is now locked down. No one can speak here now.`,
+            `${channel} is now locked down. No one can speak here now.\n**Case ID:** #${caseId}`,
           ),
         ],
       });
