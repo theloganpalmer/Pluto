@@ -18,7 +18,8 @@ export default {
                     { name: 'Bans', value: 'Member Banned' },
                     { name: 'Kicks', value: 'Member Kicked' },
                     { name: 'Timeouts', value: 'Member Timed Out' },
-                    { name: 'Warnings', value: 'User Warned' }
+                    { name: 'Warnings', value: 'User Warned' },
+                    { name: 'Softbans', value: 'Member Softbanned' }
                 )
         )
         .addUserOption(option =>
