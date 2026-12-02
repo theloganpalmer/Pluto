@@ -84,17 +84,18 @@ export async function createInitialHelpMenu(client) {
             {
                 name: '🚀 Getting Started',
                 value: [
-                    '**1. Launch setup** — Run `/configwizard` to configure prefix, mod role, and logs.',
-                    '**2. Enable systems** — Use `/commands dashboard` to turn categories on or off.',                    '**3. Browse commands** — Use the menu below to view categories and commands.',
+                    '**1. Set a moderator role** — Run `/configwizard` or `/modconfig moderator-role`.',
+                    '**2. Add manager roles and logs** — Use `/modconfig manager-add` and `/modconfig log-channel`.',
+                    '**3. Browse moderation tools** — Use the menu below.
                 ].join('\n'),
                 inline: false,
             },
             {
                 name: 'ℹ️ How It Works',
                 value: [
-                    '• Dashboard commands manage each feature visually',
-                    '• Settings are saved per server',
-                    '• Slash commands and prefixes both work once enabled',
+                    '• Moderator and manager roles are saved per server',
+                    '• Moderation actions are recorded in cases and the audit log',
+                    '• Affected users receive a DM when their privacy settings allow it',
                 ].join('\n'),
                 inline: false,
             },
