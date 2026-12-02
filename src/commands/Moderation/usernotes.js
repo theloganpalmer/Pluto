@@ -3,6 +3,7 @@ import { createEmbed, successEmbed, infoEmbed, warningEmbed } from '../../utils/
 import { logger } from '../../utils/logger.js';
 import { getFromDb, setInDb, deleteFromDb, getUserNotesKey, getUserNotesListKey } from '../../utils/database.js';
 import { sanitizeInput } from '../../utils/validation.js';
+import { logEvent } from '../../utils/moderation.js';
 
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 import { replyUserError, ErrorTypes } from '../../utils/errorHandler.js';
@@ -145,7 +146,13 @@ async function handleAddNote(interaction, targetUser, notes, guildId) {
     notes.push(noteData);
 
     const notesKey = getUserNotesKey(guildId, targetUser.id);
-    await setInDb(notesKey, notes);
+    const saved = await setInDb(notesKey, notes);
+    if (!saved) throw new Error('Could not save the moderator note.');
+    await logEvent({ client: interaction.client, guild: interaction.guild, event: {
+        action: 'Moderator Note Added', target: `${targetUser.tag} (${targetUser.id})`,
+        executor: `${interaction.user.tag} (${interaction.user.id})`, reason: `${type} note: ${note.slice(0, 700)}`,
+        metadata: { userId: targetUser.id, moderatorId: interaction.user.id, noteType: type },
+    }});
 
     const typeInfo = getNoteTypeInfo(type);
 
@@ -215,7 +222,13 @@ async function handleRemoveNote(interaction, targetUser, notes, guildId) {
     notes.splice(originalIndex, 1);
 
     const notesKey = getUserNotesKey(guildId, targetUser.id);
-    await setInDb(notesKey, notes);
+    const saved = await setInDb(notesKey, notes);
+    if (!saved) throw new Error('Could not save the moderator note removal.');
+    await logEvent({ client: interaction.client, guild: interaction.guild, event: {
+        action: 'Moderator Note Removed', target: `${targetUser.tag} (${targetUser.id})`,
+        executor: `${interaction.user.tag} (${interaction.user.id})`, reason: `Removed note: ${(removedNote.content || '').slice(0, 700)}`,
+        metadata: { userId: targetUser.id, moderatorId: interaction.user.id, noteType: removedNote.type },
+    }});
 
     const typeInfo = getNoteTypeInfo(removedNote.type);
 
@@ -248,7 +261,13 @@ async function handleClearNotes(interaction, targetUser, notes, guildId) {
     notes.length = 0;
 
     const notesKey = getUserNotesKey(guildId, targetUser.id);
-    await setInDb(notesKey, notes);
+    const saved = await setInDb(notesKey, notes);
+    if (!saved) throw new Error('Could not clear moderator notes.');
+    await logEvent({ client: interaction.client, guild: interaction.guild, event: {
+        action: 'Moderator Notes Cleared', target: `${targetUser.tag} (${targetUser.id})`,
+        executor: `${interaction.user.tag} (${interaction.user.id})`, reason: `Cleared ${noteCount} note(s)`,
+        metadata: { userId: targetUser.id, moderatorId: interaction.user.id, noteCount },
+    }});
 
     return InteractionHelper.safeReply(interaction, {
         embeds: [
