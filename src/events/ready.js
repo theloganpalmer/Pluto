@@ -18,34 +18,34 @@ export default {
       startupLog(`Serving ${client.guilds.cache.size} guild(s)`);
       startupLog(`Loaded ${client.commands.size} commands`);
 
-      if (client.config?.features?.music) {
+      const features = client.config?.features || {};
+
+      if (features.music) {
         initRiffyAfterReady(client);
       }
 
-      const reconciliationSummary = await reconcileReactionRoleMessages(client);
-      startupLog(
-        `Reaction role reconciliation: scanned ${reconciliationSummary.scannedMessages}, removed ${reconciliationSummary.removedMessages}, errors ${reconciliationSummary.errors}`
-      );
+      // Legacy systems are reconciled only when explicitly enabled.
+      if (features.reactionRoles) {
+        const summary = await reconcileReactionRoleMessages(client);
+        startupLog(`Reaction role reconciliation: scanned ${summary.scannedMessages}, removed ${summary.removedMessages}, errors ${summary.errors}`);
+        const panelSummary = await reconcileReactionRolePanelHealth(client);
+        startupLog(`Reaction role panel health: scanned ${panelSummary.scannedPanels}, healthy ${panelSummary.healthyPanels}, deleted ${panelSummary.deletedPanels}, missing channel ${panelSummary.missingChannels}, recovered ${panelSummary.recoveredIds}, errors ${panelSummary.errors}`);
+      }
 
-      const ticketPanelSummary = await reconcileTicketPanels(client);
-      startupLog(
-        `Ticket panel health: scanned ${ticketPanelSummary.scannedGuilds} guilds, healthy ${ticketPanelSummary.healthyPanels}, deleted ${ticketPanelSummary.deletedPanels}, missing channel ${ticketPanelSummary.missingChannels}, recovered ${ticketPanelSummary.recoveredIds}, errors ${ticketPanelSummary.errors}`
-      );
+      if (features.tickets) {
+        const summary = await reconcileTicketPanels(client);
+        startupLog(`Ticket panel health: scanned ${summary.scannedGuilds} guilds, healthy ${summary.healthyPanels}, deleted ${summary.deletedPanels}, missing channel ${summary.missingChannels}, recovered ${summary.recoveredIds}, errors ${summary.errors}`);
+      }
 
-      const verificationPanelSummary = await reconcileVerificationPanels(client);
-      startupLog(
-        `Verification panel health: scanned ${verificationPanelSummary.scannedGuilds} guilds, healthy ${verificationPanelSummary.healthyPanels}, deleted ${verificationPanelSummary.deletedPanels}, missing channel ${verificationPanelSummary.missingChannels}, recovered ${verificationPanelSummary.recoveredIds}, errors ${verificationPanelSummary.errors}`
-      );
+      if (features.verification) {
+        const summary = await reconcileVerificationPanels(client);
+        startupLog(`Verification panel health: scanned ${summary.scannedGuilds} guilds, healthy ${summary.healthyPanels}, deleted ${summary.deletedPanels}, missing channel ${summary.missingChannels}, recovered ${summary.recoveredIds}, errors ${summary.errors}`);
+      }
 
-      const reactionRolePanelSummary = await reconcileReactionRolePanelHealth(client);
-      startupLog(
-        `Reaction role panel health: scanned ${reactionRolePanelSummary.scannedPanels} panels, healthy ${reactionRolePanelSummary.healthyPanels}, deleted ${reactionRolePanelSummary.deletedPanels}, missing channel ${reactionRolePanelSummary.missingChannels}, recovered ${reactionRolePanelSummary.recoveredIds}, errors ${reactionRolePanelSummary.errors}`
-      );
-
-      const levelRoleSummary = await reconcileLevelRoles(client);
-      startupLog(
-        `Level role sync: scanned ${levelRoleSummary.scannedGuilds} guilds, pruned ${levelRoleSummary.prunedRewardEntries} stale rewards, re-awarded ${levelRoleSummary.rolesReAwarded} roles, errors ${levelRoleSummary.errors}`
-      );
+      if (features.leveling) {
+        const summary = await reconcileLevelRoles(client);
+        startupLog(`Level role sync: scanned ${summary.scannedGuilds} guilds, pruned ${summary.prunedRewardEntries} stale rewards, re-awarded ${summary.rolesReAwarded} roles, errors ${summary.errors}`);
+      }
     } catch (error) {
       logger.error("Error in ready event:", error);
     }
