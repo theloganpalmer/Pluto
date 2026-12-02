@@ -153,7 +153,7 @@ export default {
             if (results.successful.length > 0) {
                 description += `✅ **Successfully Banned (${results.successful.length}):**\n`;
                 results.successful.forEach(result => {
-                    description += `• ${result.user} (${result.userId})\n`;
+                    description += `• ${result.user} (${result.userId}) | Case #${result.caseId}\n`;
                 });
                 description += '\n';
             }
