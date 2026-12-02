@@ -6,6 +6,8 @@
  * Install:  npm i discord.js @discordjs/voice play-dl opusscript libsodium-wrappers ffmpeg-static dotenv
  * .env:     TOKEN=your_bot_token
  *           GUILD_ID=optional_server_id_for_instant_command_updates
+ *           OWNER_IDS=optional,comma,separated,user_ids
+ *           MAINTENANCE_MODE=false
  */
 
 require('dotenv').config();
@@ -25,6 +27,60 @@ const play = require('play-dl');
 
 const BOT_VERSION = '1.0.0';
 const EPHEMERAL = MessageFlags.Ephemeral;
+
+// ───────────────────────────── Config ────────────────────────────────────────
+const CONFIG = {
+  // Owners can bypass cooldowns and still use the bot in maintenance mode.
+  // .env: OWNER_IDS=123,456   MAINTENANCE_MODE=true
+  owners: (process.env.OWNER_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
+  maintenanceMode: process.env.MAINTENANCE_MODE === 'true',
+
+  // Default wait between command uses, in seconds (owners bypass).
+  defaultCooldown: 3,
+
+  // status: 'online' | 'idle' | 'dnd' | 'invisible'
+  // type: ActivityType.Playing | Listening | Watching | Competing | Custom
+  // (for Custom, the visible text is `state`, and `name` is just required by Discord)
+  presence: {
+    status: 'online',
+    activities: [{ name: 'over the cosmos ✦ /help', type: ActivityType.Watching }],
+  },
+
+  giveaways: {
+    defaultDuration: 864e5,   // 24 hours (used when /giveaway start has no duration)
+    minDuration: 3e5,         // 5 minutes
+    maxDuration: 2592e6,      // 30 days
+    minWinners: 1,
+    maxWinners: 10,
+  },
+
+  // Set any feature to false to turn it (and its commands) off globally.
+  features: { moderation: true, giveaways: true, music: true, counting: true, info: true },
+
+  messages: {
+    noPermission: 'You do not have permission to use this command.',
+    cooldownActive: 'Please wait **{time}** before using this command again.',
+    errorOccurred: 'Something went wrong while running that. Please try again!',
+    commandDisabled: 'This command has been disabled.',
+    maintenanceMode: 'Pluto is in maintenance mode right now — check back soon ✦',
+  },
+};
+
+const getMsg = (key, repl = {}) =>
+  Object.entries(repl).reduce((m, [k, v]) => m.replaceAll(`{${k}}`, String(v)), CONFIG.messages[key] ?? key);
+
+const CATEGORY_OF = {
+  ban: 'moderation', unban: 'moderation', kick: 'moderation', warn: 'moderation', warnings: 'moderation',
+  case: 'moderation', cases: 'moderation', setlogs: 'moderation',
+  giveaway: 'giveaways',
+  play: 'music', skip: 'music', stop: 'music', pause: 'music', resume: 'music', volume: 'music',
+  loop: 'music', nowplaying: 'music', queue: 'music',
+  counting: 'counting',
+  serverinfo: 'info', botinfo: 'info', help: 'info',
+};
+const featureOn = (cmdName) => CONFIG.features[CATEGORY_OF[cmdName] ?? 'info'] !== false;
+const isOwner = (id) => CONFIG.owners.includes(String(id));
+const cooldowns = new Map();
 
 // ───────────────────────────── Aesthetic palette ─────────────────────────────
 const COLORS = {
@@ -547,8 +603,8 @@ add(
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addSubcommand((s) => s.setName('start').setDescription('Start a giveaway')
       .addStringOption((o) => o.setName('prize').setDescription('What are you giving away?').setRequired(true).setMaxLength(200))
-      .addStringOption((o) => o.setName('duration').setDescription('e.g. 30m, 2h, 1d, 1h30m').setRequired(true))
-      .addIntegerOption((o) => o.setName('winners').setDescription('Number of winners (default 1)').setMinValue(1).setMaxValue(20)))
+      .addStringOption((o) => o.setName('duration').setDescription('e.g. 30m, 2h, 1d, 1h30m (default 24h)'))
+      .addIntegerOption((o) => o.setName('winners').setDescription(`Number of winners (1-${CONFIG.giveaways.maxWinners})`).setMinValue(CONFIG.giveaways.minWinners).setMaxValue(CONFIG.giveaways.maxWinners)))
     .addSubcommand((s) => s.setName('end').setDescription('End a giveaway early')
       .addStringOption((o) => o.setName('message_id').setDescription('Giveaway message ID').setRequired(true)))
     .addSubcommand((s) => s.setName('reroll').setDescription('Pick new winners for an ended giveaway')
@@ -559,10 +615,12 @@ add(
 
     if (sub === 'start') {
       const prize = i.options.getString('prize');
-      const ms = parseDuration(i.options.getString('duration'));
-      const winners = i.options.getInteger('winners') ?? 1;
-      if (!ms || ms < 10_000 || ms > 30 * 864e5)
-        return i.reply({ embeds: [errorEmbed('Duration must be between **10s** and **30d** — try `30m`, `2h`, or `1d`.')], flags: EPHEMERAL });
+      const G = CONFIG.giveaways;
+      const durStr = i.options.getString('duration');
+      const ms = durStr ? parseDuration(durStr) : G.defaultDuration;
+      const winners = i.options.getInteger('winners') ?? G.minWinners;
+      if (!ms || ms < G.minDuration || ms > G.maxDuration)
+        return i.reply({ embeds: [errorEmbed(`Duration must be between **${formatUptime(G.minDuration)}** and **${formatUptime(G.maxDuration)}** — try \`30m\`, \`2h\`, or \`1d\`.`)], flags: EPHEMERAL });
       const gw = { guildId: i.guildId, channelId: i.channelId, messageId: null, prize, hostId: i.user.id, endsAt: Date.now() + ms, winners, entries: [], ended: false, winnerIds: [] };
       try {
         const msg = await i.channel.send({ embeds: [giveawayEmbed(gw)], components: [giveawayRow(gw)] });
@@ -765,7 +823,7 @@ add(
 );
 
 client.on('messageCreate', async (msg) => {
-  if (msg.author.bot || !msg.guild) return;
+  if (msg.author.bot || !msg.guild || !CONFIG.features.counting) return;
   const c = gd(msg.guild.id).counting;
   if (!c.channelId || msg.channel.id !== c.channelId) return;
   const content = msg.content.trim();
@@ -866,11 +924,11 @@ add(new SlashCommandBuilder().setName('help').setDescription('See everything Plu
 // ═════════════════════════════════════════════════════════════════════════════
 client.once(Events.ClientReady, async () => {
   console.log(`✦ Pluto online as ${client.user.tag}`);
-  client.user.setPresence({ activities: [{ name: 'over the cosmos ✦ /help', type: ActivityType.Watching }], status: 'online' });
+  client.user.setPresence({ activities: CONFIG.presence.activities, status: CONFIG.presence.status });
 
   try {
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
-    const body = commands.map((c) => c.data.toJSON());
+    const body = commands.filter((c) => featureOn(c.data.name)).map((c) => c.data.toJSON());
     const route = process.env.GUILD_ID
       ? Routes.applicationGuildCommands(client.user.id, process.env.GUILD_ID)
       : Routes.applicationCommands(client.user.id);
@@ -888,13 +946,31 @@ client.once(Events.ClientReady, async () => {
 
 client.on('interactionCreate', async (i) => {
   try {
-    if (i.isButton() && i.customId === 'pluto_gw_enter') return await handleGiveawayButton(i);
+    if (CONFIG.maintenanceMode && !isOwner(i.user.id) && (i.isButton() || i.isChatInputCommand()))
+      return await i.reply({ embeds: [base(COLORS.warn).setDescription(`🛠️ ${getMsg('maintenanceMode')}`)], flags: EPHEMERAL });
+
+    if (i.isButton() && i.customId === 'pluto_gw_enter') {
+      if (!featureOn('giveaway')) return await i.reply({ embeds: [errorEmbed(getMsg('commandDisabled'))], flags: EPHEMERAL });
+      return await handleGiveawayButton(i);
+    }
     if (!i.isChatInputCommand()) return;
     const cmd = commands.get(i.commandName);
-    if (cmd) await cmd.execute(i);
+    if (!cmd) return;
+    if (!featureOn(i.commandName))
+      return await i.reply({ embeds: [errorEmbed(getMsg('commandDisabled'))], flags: EPHEMERAL });
+
+    if (!isOwner(i.user.id)) {
+      const key = `${i.user.id}:${i.commandName}`;
+      const readyAt = cooldowns.get(key);
+      if (readyAt && readyAt > Date.now())
+        return await i.reply({ embeds: [base(COLORS.warn).setDescription(`⏳ ${getMsg('cooldownActive', { time: `${Math.ceil((readyAt - Date.now()) / 1000)}s` })}`)], flags: EPHEMERAL });
+      cooldowns.set(key, Date.now() + CONFIG.defaultCooldown * 1000);
+      setTimeout(() => cooldowns.delete(key), CONFIG.defaultCooldown * 1000);
+    }
+    await cmd.execute(i);
   } catch (err) {
     console.error(`Error in /${i.commandName ?? i.customId}:`, err);
-    const payload = { embeds: [errorEmbed('Something went wrong while running that. Please try again!')], flags: EPHEMERAL };
+    const payload = { embeds: [errorEmbed(getMsg('errorOccurred'))], flags: EPHEMERAL };
     if (i.deferred) i.editReply({ embeds: payload.embeds }).catch(() => {});
     else if (i.replied) i.followUp(payload).catch(() => {});
     else i.reply(payload).catch(() => {});
