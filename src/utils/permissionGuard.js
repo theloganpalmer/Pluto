@@ -147,8 +147,8 @@ export async function checkModerationPermissions(
 }
 
 /**
- * Enforce a command's default_member_permissions for prefix (and other non-Discord-gated) invocations.
- * Slash commands are gated by Discord, but prefix commands must mirror the same requirement in code.
+ * Enforce command permissions in code. Moderation commands use this path so configured manager roles
+ * can invoke them even when they do not hold the native Discord permission bit.
  * @returns {Promise<boolean>} true when the member may proceed
  */
 export async function enforceDefaultCommandPermissions(interaction, command, context = {}) {
@@ -156,7 +156,7 @@ export async function enforceDefaultCommandPermissions(interaction, command, con
     return true;
   }
 
-  const requiredPermissions = getCommandDefaultPermissions(command?.data);
+  const requiredPermissions = command?.requiredPermissions ?? getCommandDefaultPermissions(command?.data);
   if (requiredPermissions == null) {
     return true;
   }
