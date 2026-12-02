@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, PermissionFlagsBits } from 'discord.js';
 import { successEmbed } from '../../utils/embeds.js';
-import { logEvent } from '../../utils/moderation.js';
+import { logModerationAction } from '../../utils/moderation.js';
 
 export default {
   category: 'Moderation',
@@ -20,7 +20,7 @@ export default {
       return interaction.reply({ embeds: [successEmbed('Unsupported Channel', 'Slowmode can only be set on text-based channels.')], ephemeral: true });
     }
     await channel.setRateLimitPerUser(seconds, `Slowmode changed by ${interaction.user.tag}`);
-    await logEvent({
+    const caseId = await logModerationAction({
       client,
       guild: interaction.guild,
       event: {
@@ -32,7 +32,7 @@ export default {
       },
     });
     return interaction.reply({
-      embeds: [successEmbed('Slowmode Updated', seconds === 0 ? `Slowmode disabled in ${channel}.` : `Slowmode set to **${seconds} seconds** in ${channel}.`)],
+      embeds: [successEmbed('Slowmode Updated', seconds === 0 ? `Slowmode disabled in ${channel}.\n**Case ID:** #${caseId}` : `Slowmode set to **${seconds} seconds** in ${channel}.\n**Case ID:** #${caseId}`)],
       ephemeral: true,
     });
   },
