@@ -78,7 +78,7 @@ export default {
             timestamp: Date.now()
         });
 
-        await logModerationAction({
+        const caseId = await logModerationAction({
             client,
             guild: interaction.guild,
             event: {
@@ -101,7 +101,7 @@ export default {
             moderator: interaction.member,
             action: 'Warning',
             reason,
-            caseId: id,
+            caseId,
         });
 
         await InteractionHelper.safeEditReply(interaction, {
