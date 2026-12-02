@@ -160,7 +160,7 @@ async function warningClearConfirmModalHandler(interaction, client) {
       guild: interaction.guild,
       event: {
         action: 'Warnings Cleared',
-        target: `${targetName} (${targetUserId})`,
+        target: `${targetNameForLog(targetUserId)} (${targetUserId})`,
         executor: `${interaction.user.tag} (${interaction.user.id})`,
         reason: `Cleared ${count} warning(s)`,
         metadata: { userId: targetUserId, moderatorId: interaction.user.id, clearedCount: count },
