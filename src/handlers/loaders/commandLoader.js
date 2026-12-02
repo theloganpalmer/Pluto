@@ -13,8 +13,8 @@ const COMMAND_COUNT_WARN_THRESHOLD = 90;
 // Pluto's active surface is intentionally limited to these moderation, Audit, and staff-DM commands.
 const ALLOWED_COMMAND_NAMES = new Set([
     'ban', 'cases', 'dm', 'kick', 'lock', 'logging', 'massban', 'masskick',
-    'modconfig', 'prefix', 'purge', 'say', 'slowmode', 'softban', 'timeout', 'unban',
-    'unlock', 'untimeout', 'usernotes', 'warn', 'warnings', 'botrestart',
+    'modconfig', 'purge', 'say', 'slowmode', 'softban', 'timeout', 'unban',
+    'unlock', 'untimeout', 'usernotes', 'warn', 'warnings',
 ]);
 
 function getSubcommandInfo(commandData) {
