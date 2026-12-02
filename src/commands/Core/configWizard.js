@@ -69,7 +69,10 @@ function formatRoleMention(guild, roleId) {
 
 function getBotPresenceText() {
     const activity = botConfig.presence?.activities?.[0];
-    if (activity?.type === 4 && activity.state) {\n        return `Custom status **${activity.state}**`;\n    }\n    if (!activity?.name) {
+    if (activity?.type === 4 && activity.state) {
+        return `Custom status **${activity.state}**`;
+    }
+    if (!activity?.name) {
         return '`Not configured`';
     }
 
