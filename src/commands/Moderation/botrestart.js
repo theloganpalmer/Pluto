@@ -1,5 +1,6 @@
 import { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } from 'discord.js';
 import { infoEmbed, successEmbed } from '../../utils/embeds.js';
+import { logger } from '../../utils/logger.js';
 
 export default {
   data: new SlashCommandBuilder()
@@ -25,8 +26,10 @@ export default {
       flags: MessageFlags.Ephemeral,
     });
     setTimeout(() => {
+      logger.warn('Administrator requested an intentional Pluto restart from the support server.');
       try { client.destroy(); } catch {}
-      process.exit(0);
+      // Railway's restart-on-failure policy starts a fresh bot process.
+      process.exit(1);
     }, 1200);
   },
 };
