@@ -81,12 +81,12 @@ export function createMockInteraction(message, commandData, args) {
         const mentionMatch = userId.match(/<@!?(\d+)>/);
         const id = mentionMatch ? mentionMatch[1] : userId;
 
-        const cachedMember = message.guild.members.cache.get(id);
+        const cachedMember = message.mentions?.members?.get(id) || message.guild.members.cache.get(id);
         if (cachedMember) {
           return cachedMember.user;
         }
 
-        return {
+        return message.mentions?.users?.get(id) || message.client.users.cache.get(id) || {
           id,
           username: 'Unknown',
           bot: false,
@@ -100,7 +100,7 @@ export function createMockInteraction(message, commandData, args) {
         const mentionMatch = userId.match(/<@!?(\d+)>/);
         const id = mentionMatch ? mentionMatch[1] : userId;
 
-        return message.guild.members.cache.get(id) ?? null;
+        return message.mentions?.members?.get(id) || message.guild.members.cache.get(id) || null;
       },
       getChannel: (name) => {
         const channelId = options.getString(name);
