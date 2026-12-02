@@ -36,8 +36,9 @@ export default {
         .addStringOption((option) =>
             option.setName("reason").setDescription("Reason for the timeout"),
         )
-        .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers),
+        ,
     category: "moderation",
+    requiredPermissions: PermissionFlagsBits.ModerateMembers,
 
     async execute(interaction, config, client) {
         const deferSuccess = await InteractionHelper.safeDefer(interaction);
