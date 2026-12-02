@@ -1,10 +1,13 @@
 import { ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder, MessageFlags } from 'discord.js';
 import { successEmbed } from '../utils/embeds.js';
 import { WarningService } from '../services/moderation/warningService.js';
+import { logModerationAction } from '../utils/moderation.js';
 import { InteractionHelper } from '../utils/interactionHelper.js';
 import { logger } from '../utils/logger.js';
 
 import { replyUserError, ErrorTypes } from '../utils/errorHandler.js';
+function targetNameForLog(userId) { return `User ${userId}`; }
+
 const warningDeleteSpecificHandler = {
   name: 'warning_delete_specific',
   async execute(interaction, client) {
@@ -103,6 +106,18 @@ async function warningDeleteModalHandler(interaction, client) {
     const warningToDelete = warnings[warningNumber - 1];
     await WarningService.removeWarning(guildId, targetUserId, warningToDelete.id);
 
+    const caseId = await logModerationAction({
+      client,
+      guild: interaction.guild,
+      event: {
+        action: 'Warning Deleted',
+        target: `${targetNameForLog(targetUserId)} (${targetUserId})`,
+        executor: `${interaction.user.tag} (${interaction.user.id})`,
+        reason: `Warning #${warningNumber} deleted: ${warningToDelete.reason || 'No reason provided'}`,
+        metadata: { userId: targetUserId, moderatorId: interaction.user.id, warningId: warningToDelete.id, warningNumber },
+      },
+    });
+
     const targetUser = await client.users.fetch(targetUserId).catch(() => null);
     const targetName = targetUser ? targetUser.username : 'the user';
 
@@ -113,7 +128,7 @@ async function warningDeleteModalHandler(interaction, client) {
     });
 
     await interaction.editReply({
-      embeds: [successEmbed('✅ Warning Deleted', `Warning #${warningNumber} for **${targetName}** has been deleted.\n\n**Reason was:** ${warningToDelete.reason.substring(0, 100)}`)]
+      embeds: [successEmbed('✅ Warning Deleted', `Warning #${warningNumber} for **${targetName}** has been deleted.\n\n**Case:** #${caseId}\n**Reason was:** ${(warningToDelete.reason || 'No reason provided').substring(0, 100)}`)]
     });
   } catch (error) {
     logger.error('Warning delete modal handler error:', error);
@@ -140,13 +155,25 @@ async function warningClearConfirmModalHandler(interaction, client) {
     const guildId = interaction.guildId;
     const { count } = await WarningService.clearWarnings(guildId, targetUserId);
 
+    const caseId = await logModerationAction({
+      client,
+      guild: interaction.guild,
+      event: {
+        action: 'Warnings Cleared',
+        target: `${targetName} (${targetUserId})`,
+        executor: `${interaction.user.tag} (${interaction.user.id})`,
+        reason: `Cleared ${count} warning(s)`,
+        metadata: { userId: targetUserId, moderatorId: interaction.user.id, clearedCount: count },
+      },
+    });
+
     const targetUser = await client.users.fetch(targetUserId).catch(() => null);
     const targetName = targetUser ? targetUser.username : 'the user';
 
     logger.info(`[MODERATION] All warnings cleared for ${targetUserId} in ${guildId} by ${interaction.user.id}`);
 
     await interaction.editReply({
-      embeds: [successEmbed('✅ Warnings Cleared', `All warnings for **${targetName}** have been cleared. **${count}** warning(s) removed.`)]
+      embeds: [successEmbed('✅ Warnings Cleared', `All warnings for **${targetName}** have been cleared. **${count}** warning(s) removed.\n**Case:** #${caseId}`)]
     });
   } catch (error) {
     logger.error('Warning clear confirm modal handler error:', error);
