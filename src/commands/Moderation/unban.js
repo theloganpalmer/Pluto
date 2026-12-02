@@ -20,8 +20,9 @@ export default {
                 .setDescription("Reason for the unban")
                 .setRequired(false),
         )
-        .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers),
+        ,
     category: "moderation",
+    requiredPermissions: PermissionFlagsBits.BanMembers,
 
     async execute(interaction, config, client) {
         const deferSuccess = await InteractionHelper.safeDefer(interaction);
