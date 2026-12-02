@@ -334,6 +334,44 @@ export async function registerSupportServerCommands(client) {
     return registered.size >= supportCommands.length;
 }
 
+export async function registerGuildCommandsForGuild(client, guild) {
+    if (!guild?.commands?.set) {
+        throw new Error('Guild command manager is unavailable for immediate command synchronization');
+    }
+
+    const { commands } = collectCommandPayloads(client);
+    const supportCommands = Array.from(client.commands.values())
+        .filter((command) => command.supportServerOnly && command.data?.toJSON)
+        .map((command) => command.data.toJSON());
+    const isSupportGuild = Boolean(client.supportGuildId && guild.id === client.supportGuildId);
+    const payload = isSupportGuild ? [...commands, ...supportCommands] : commands;
+
+    validateCommands(payload);
+    const registered = await guild.commands.set(payload);
+    const expectedNames = payload.map((command) => command.name);
+    const actualNames = Array.from(registered.values()).map((command) => command.name);
+    const missingNames = expectedNames.filter((name) => !actualNames.includes(name));
+
+    if (missingNames.length) {
+        throw new Error(`Guild command sync incomplete for ${guild.id}; missing: ${missingNames.join(', ')}`);
+    }
+
+    logger.info(`Verified ${actualNames.length} guild command(s) in ${guild.name} (${guild.id})${isSupportGuild ? ' including support-only commands' : ''}: ${actualNames.join(', ')}`);
+    return registered;
+}
+
+export async function registerCommandsInAllGuilds(client) {
+    const results = [];
+    for (const guild of client.guilds.cache.values()) {
+        try {
+            results.push(await registerGuildCommandsForGuild(client, guild));
+        } catch (error) {
+            logger.error(`Immediate guild command sync failed for ${guild.name} (${guild.id}): ${error.message}`);
+        }
+    }
+    return results;
+}
+
 export async function registerCommands(client, options = {}) {
     const { clientId = null } = options;
 
