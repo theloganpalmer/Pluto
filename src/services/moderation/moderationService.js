@@ -414,6 +414,7 @@ export class ModerationService {
       logger.info(`Timeout removed: ${member.user.tag} by ${moderator.user.tag} in ${guild.name}`);
       
       return {
+        caseId,
         user: member.user.tag
       };
     } catch (error) {
