@@ -86,7 +86,7 @@ export async function createInitialHelpMenu(client) {
                 value: [
                     '**1. Set a moderator role** — Run `/configwizard` or `/modconfig moderator-role`.',
                     '**2. Add manager roles and logs** — Use `/modconfig manager-add` and `/modconfig log-channel`.',
-                    '**3. Browse moderation tools** — Use the menu below.
+                    '**3. Browse moderation tools** — Use the menu below.'
                 ].join('\n'),
                 inline: false,
             },
