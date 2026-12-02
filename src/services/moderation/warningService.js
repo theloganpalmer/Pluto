@@ -90,6 +90,7 @@ class WarningService {
   static async clearWarnings(guildId, userId) {
     const key = getWarningsKey(guildId, userId);
     const warnings = await getFromDb(key, []);
+    if (!Array.isArray(warnings)) throw createError('Corrupted warning data', ErrorTypes.DATABASE, 'Warning data could not be read. Please try again.', { guildId, userId, service: 'warningService', operation: 'clearWarnings' });
     const count = warnings.filter((warning) => warning && warning.status !== 'deleted').length;
 
     const saved = await setInDb(key, []);
