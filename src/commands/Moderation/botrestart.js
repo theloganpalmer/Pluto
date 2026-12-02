@@ -8,6 +8,7 @@ export default {
     .setDMPermission(false),
   category: 'Moderation',
   supportServerOnly: true,
+  prefixOnly: false,
   async execute(interaction, _config, client) {
     const supportGuildId = client.supportGuildId || process.env.SUPPORT_GUILD_ID;
     if (!interaction.guild || !supportGuildId || interaction.guild.id !== supportGuildId) {
@@ -25,6 +26,6 @@ export default {
     setTimeout(() => {
       try { client.destroy(); } catch {}
       process.exit(0);
-    }, 1200).unref?.();
+    }, 1200);
   },
 };
