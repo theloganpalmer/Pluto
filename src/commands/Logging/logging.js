@@ -2,21 +2,15 @@ import { SlashCommandBuilder, PermissionFlagsBits, ChannelType } from 'discord.j
 import { logger } from '../../utils/logger.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 
-import dashboard from './modules/logging_dashboard.js';
 import channel from './modules/logging_channel.js';
 
 import { replyUserError, ErrorTypes } from '../../utils/errorHandler.js';
 export default {
     data: new SlashCommandBuilder()
         .setName('logging')
-        .setDescription('Manage server logging — channels, filters, and event categories.')
+        .setDescription('Configure the server audit log channel.')
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
         .setDMPermission(false)
-        .addSubcommand((subcommand) =>
-            subcommand
-                .setName('dashboard')
-                .setDescription('Open the logging dashboard — set channels, filters, and toggle categories.'),
-        )
         .addSubcommand((subcommand) =>
             subcommand
                 .setName('channel')
@@ -27,9 +21,7 @@ export default {
                         .setDescription('Which log destination to configure.')
                         .setRequired(true)
                         .addChoices(
-                            { name: 'Audit (moderation, messages, members…)', value: 'audit' },
-                            { name: 'Applications', value: 'applications' },
-                            { name: 'Reports', value: 'reports' },
+                            { name: 'Audit', value: 'audit' },
                         ),
                 )
                 .addChannelOption((option) =>
@@ -50,10 +42,6 @@ export default {
     async execute(interaction, config, client) {
         try {
             const subcommand = interaction.options.getSubcommand();
-
-            if (subcommand === 'dashboard') {
-                return await dashboard.execute(interaction, config, client);
-            }
 
             if (subcommand === 'channel') {
                 return await channel.execute(interaction, config, client);
