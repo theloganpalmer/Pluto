@@ -12,8 +12,9 @@ export default {
         .setDescription(
             "Unlocks the current channel (allows @everyone to send messages again).",
         )
-.setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
+,
     category: "moderation",
+    requiredPermissions: PermissionFlagsBits.ManageChannels,
 
     async execute(interaction, config, client) {
         const deferSuccess = await InteractionHelper.safeDefer(interaction);
