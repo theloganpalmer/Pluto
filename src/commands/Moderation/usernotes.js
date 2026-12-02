@@ -80,8 +80,9 @@ export default {
                         .setRequired(true)
                 )
         )
-        .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
+        ,
     category: "moderation",
+    requiredPermissions: PermissionFlagsBits.ManageMessages,
 
     async execute(interaction, config, client) {
         const subcommand = interaction.options.getSubcommand();
