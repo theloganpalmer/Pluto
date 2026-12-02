@@ -29,8 +29,9 @@ export default {
                 .setMaxValue(7)
                 .setRequired(false)
         )
-        .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers),
+        ,
     category: "moderation",
+    requiredPermissions: PermissionFlagsBits.BanMembers,
     abuseProtection: { maxAttempts: 3, windowMs: 60_000 },
 
     async execute(interaction, config, client) {
