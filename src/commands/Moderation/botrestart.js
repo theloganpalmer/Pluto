@@ -1,0 +1,30 @@
+import { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } from 'discord.js';
+import { infoEmbed, successEmbed } from '../../utils/embeds.js';
+
+export default {
+  data: new SlashCommandBuilder()
+    .setName('botrestart')
+    .setDescription('Restart Pluto (official support server administrators only)')
+    .setDMPermission(false),
+  category: 'Moderation',
+  supportServerOnly: true,
+  async execute(interaction, _config, client) {
+    const supportGuildId = client.supportGuildId || process.env.SUPPORT_GUILD_ID;
+    if (!interaction.guild || !supportGuildId || interaction.guild.id !== supportGuildId) {
+      return interaction.reply({ embeds: [infoEmbed('Unavailable', 'This command is only available in the official support server.')], flags: MessageFlags.Ephemeral });
+    }
+    const isAdmin = interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)
+      || interaction.member?.permissions?.has(PermissionFlagsBits.Administrator);
+    if (!isAdmin) {
+      return interaction.reply({ embeds: [infoEmbed('Permission Required', 'Only server administrators can restart Pluto from the support server.')], flags: MessageFlags.Ephemeral });
+    }
+    await interaction.reply({
+      embeds: [successEmbed('Restarting Pluto', 'The restart has been requested. Pluto will reconnect automatically in a moment.')],
+      flags: MessageFlags.Ephemeral,
+    });
+    setTimeout(() => {
+      try { client.destroy(); } catch {}
+      process.exit(0);
+    }, 1200).unref?.();
+  },
+};
