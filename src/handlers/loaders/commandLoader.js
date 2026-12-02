@@ -264,10 +264,27 @@ async function registerGlobalCommands(client, clientId, commands, totalSubcomman
     const commandsToRegister = prepareCommandsForRegistration(commands);
     const registrationStartedAt = Date.now();
 
-    logger.info(`Sending ${commandsToRegister.length} global commands through Discord.js application.commands.set()...`);
+    logger.info(`Sending ${commandsToRegister.length} global commands through Discord.js application.commands.set() (20-second watchdog)...`);
 
     try {
-        const registeredCommands = await client.application.commands.set(commandsToRegister);
+        let timeoutHandle;
+        const timeout = new Promise((_, reject) => {
+            timeoutHandle = setTimeout(() => {
+                const error = new Error('Discord global command registration did not finish within 20 seconds. Continuing startup so per-guild command synchronization can still run.');
+                error.code = 'COMMAND_REGISTRATION_TIMEOUT';
+                reject(error);
+            }, 20000);
+        });
+
+        let registeredCommands;
+        try {
+            registeredCommands = await Promise.race([
+                client.application.commands.set(commandsToRegister),
+                timeout,
+            ]);
+        } finally {
+            clearTimeout(timeoutHandle);
+        }
 
         if (!registeredCommands || typeof registeredCommands.size !== 'number') {
             throw new Error('Discord.js returned an invalid command collection after global registration');
