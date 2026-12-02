@@ -15,7 +15,9 @@ export default {
       if (!message.guild) return;
 
       try {
-        const reactionRoleData = message.client.config?.features?.reactionRoles\n          ? await getReactionRoleMessage(message.client, message.guild.id, message.id)\n          : null;
+        const reactionRoleData = message.client.config?.features?.reactionRoles
+          ? await getReactionRoleMessage(message.client, message.guild.id, message.id)
+          : null;
         if (reactionRoleData) {
           await deleteReactionRoleMessage(message.client, message.guild.id, message.id);
           logger.info(`Cleaned up reaction role database entry for manually deleted message ${message.id} in guild ${message.guild.id}`);
