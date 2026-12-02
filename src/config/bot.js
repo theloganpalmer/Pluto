@@ -3,27 +3,41 @@
  * Moderation (ban/kick/warn/cases) • Giveaways • Music • Counting • Info
  *
  * Requires Node 18+ and discord.js v14.
- * Install:  npm i discord.js @discordjs/voice play-dl opusscript libsodium-wrappers ffmpeg-static dotenv
- * .env:     TOKEN=your_bot_token
+ * Install:  npm i discord.js dotenv
+ *           (music, optional) npm i @discordjs/voice play-dl opusscript libsodium-wrappers ffmpeg-static
+ * .env:     TOKEN=your_bot_token   (DISCORD_TOKEN also works)
  *           GUILD_ID=optional_server_id_for_instant_command_updates
  *           OWNER_IDS=optional,comma,separated,user_ids
  *           MAINTENANCE_MODE=false
  */
 
-require('dotenv').config();
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
+// Works whether your project is CommonJS or "type": "module" — paste it anywhere and run it.
+(async () => {
+try { await import('dotenv/config'); } catch { /* dotenv optional — host env vars work too */ }
+const fs = await import('node:fs');
+const path = await import('node:path');
+const os = await import('node:os');
 const {
   Client, GatewayIntentBits, EmbedBuilder, SlashCommandBuilder, REST, Routes,
   PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType,
   ActivityType, Collection, MessageFlags, Events, version: djsVersion,
-} = require('discord.js');
+} = await import('discord.js');
+
+// Music libraries are optional: if they aren't installed, everything else still works.
+let voice = null, play = null;
+try {
+  voice = await import('@discordjs/voice');
+  const pd = await import('play-dl');
+  play = pd.default ?? pd;
+} catch {
+  console.warn('✦ Music disabled — run: npm i @discordjs/voice play-dl opusscript libsodium-wrappers ffmpeg-static');
+}
 const {
   joinVoiceChannel, createAudioPlayer, createAudioResource, AudioPlayerStatus,
   VoiceConnectionStatus, entersState, NoSubscriberBehavior,
-} = require('@discordjs/voice');
-const play = require('play-dl');
+} = voice ?? {};
+
+const TOKEN = process.env.TOKEN || process.env.DISCORD_TOKEN;
 
 const BOT_VERSION = '1.0.0';
 const EPHEMERAL = MessageFlags.Ephemeral;
@@ -55,7 +69,7 @@ const CONFIG = {
   },
 
   // Set any feature to false to turn it (and its commands) off globally.
-  features: { moderation: true, giveaways: true, music: true, counting: true, info: true },
+  features: { moderation: true, giveaways: true, music: !!voice, counting: true, info: true },
 
   messages: {
     noPermission: 'You do not have permission to use this command.',
@@ -104,7 +118,7 @@ const errorEmbed = (desc) => base(COLORS.error).setTitle('✦ Oops').setDescript
 const successEmbed = (desc) => base(COLORS.success).setDescription(`✦ ${desc}`);
 
 // ───────────────────────────── Tiny JSON database ────────────────────────────
-const DB_PATH = path.join(__dirname, 'pluto-data.json');
+const DB_PATH = path.join(process.cwd(), 'pluto-data.json');
 let db = { guilds: {}, giveaways: {} };
 try { db = { ...db, ...JSON.parse(fs.readFileSync(DB_PATH, 'utf8')) }; } catch { /* first run */ }
 
@@ -927,7 +941,7 @@ client.once(Events.ClientReady, async () => {
   client.user.setPresence({ activities: CONFIG.presence.activities, status: CONFIG.presence.status });
 
   try {
-    const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
+    const rest = new REST({ version: '10' }).setToken(TOKEN);
     const body = commands.filter((c) => featureOn(c.data.name)).map((c) => c.data.toJSON());
     const route = process.env.GUILD_ID
       ? Routes.applicationGuildCommands(client.user.id, process.env.GUILD_ID)
@@ -980,5 +994,7 @@ client.on('interactionCreate', async (i) => {
 process.on('unhandledRejection', (e) => console.error('Unhandled rejection:', e));
 process.on('SIGINT', () => { try { fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2)); } catch {} process.exit(0); });
 
-if (!process.env.TOKEN) { console.error('Missing TOKEN in your .env file.'); process.exit(1); }
-client.login(process.env.TOKEN);
+if (!TOKEN) { console.error('Missing TOKEN (or DISCORD_TOKEN) — add it to your .env or host environment.'); process.exit(1); }
+await client.login(TOKEN);
+
+})().catch((e) => { console.error(e); process.exit(1); });
