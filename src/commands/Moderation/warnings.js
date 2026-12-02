@@ -16,8 +16,9 @@ export default {
                 .setRequired(true)
                 .setDescription("User to check warnings for"),
         )
-        .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers),
+        ,
     category: "moderation",
+    requiredPermissions: PermissionFlagsBits.ModerateMembers,
 
     async execute(interaction, config, client) {
         const deferSuccess = await InteractionHelper.safeDefer(interaction);
