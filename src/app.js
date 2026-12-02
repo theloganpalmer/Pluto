@@ -329,8 +329,7 @@ class TitanBot extends Client {
   }
 
   async registerCommands() {
-    const targetGuildId = this.config.bot.guildId || this.guilds.cache.first()?.id;
-    await registerSlashCommands(this, { clientId: this.config.bot.clientId, guildId: targetGuildId });
+    await registerSlashCommands(this, { clientId: this.config.bot.clientId });
   }
 
   async shutdown(reason = 'UNKNOWN') {
