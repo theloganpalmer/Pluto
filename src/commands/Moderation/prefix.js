@@ -35,7 +35,7 @@ export default {
     const subcommand = interaction.options.getSubcommand();
     if (subcommand === 'view') {
       const prefix = current.prefix || DEFAULT_PREFIX;
-      return interaction.reply({ embeds: [infoEmbed('Server Prefix', 'This server prefix is ' + prefix + '. Use ' + prefix + 'help to run text commands.')], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [infoEmbed('Server Prefix', 'This server prefix is ' + prefix + '. Example: ' + prefix + 'ban @user "reason".')], flags: MessageFlags.Ephemeral });
     }
     if (!canManagePrefix(interaction)) {
       return interaction.reply({ embeds: [infoEmbed('Permission Required', 'You need Manage Server or Administrator to change this server prefix.')], flags: MessageFlags.Ephemeral });
