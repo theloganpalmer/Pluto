@@ -17,8 +17,9 @@ export default {
         .addStringOption((option) =>
             option.setName("reason").setDescription("Reason for the ban"),
         )
-        .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers),
+        ,
     category: "moderation",
+    requiredPermissions: PermissionFlagsBits.BanMembers,
 
     async execute(interaction, config, client) {
         const user = interaction.options.getUser("target");
