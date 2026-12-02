@@ -163,8 +163,8 @@ function validateCommands(commands) {
         if (cmd.name && cmd.name.length > 32) {
             validationErrors.push(`Command ${cmd.name} has name longer than 32 chars: "${cmd.name}" (${cmd.name.length} chars)`);
         }
-        if (cmd.description && cmd.description.length > 110) {
-            validationErrors.push(`Command ${cmd.name} has description longer than 110 chars: "${cmd.description}" (${cmd.description.length} chars)`);
+        if (cmd.description && cmd.description.length > 100) {
+            validationErrors.push(`Command ${cmd.name} has description longer than Discord's 100-character limit: "${cmd.description}" (${cmd.description.length} chars)`);
         }
 
         if (!cmd.options) continue;
@@ -173,14 +173,14 @@ function validateCommands(commands) {
             if (option.name && option.name.length > 32) {
                 validationErrors.push(`Command ${cmd.name} option ${option.name} has name longer than 32 chars: "${option.name}" (${option.name.length} chars)`);
             }
-            if (option.description && option.description.length > 110) {
-                validationErrors.push(`Command ${cmd.name} option ${option.name} has description longer than 110 chars: "${option.description}" (${option.description.length} chars)`);
+            if (option.description && option.description.length > 100) {
+                validationErrors.push(`Command ${cmd.name} option ${option.name} has description longer than Discord's 100-character limit: "${option.description}" (${option.description.length} chars)`);
             }
 
             if (option.choices) {
                 for (const choice of option.choices) {
-                    if (choice.name && choice.name.length > 110) {
-                        validationErrors.push(`Command ${cmd.name} option ${option.name} choice ${choice.name} has name longer than 110 chars: "${choice.name}" (${choice.name.length} chars)`);
+                    if (choice.name && choice.name.length > 100) {
+                        validationErrors.push(`Command ${cmd.name} option ${option.name} choice ${choice.name} has name longer than Discord's 100-character limit: "${choice.name}" (${choice.name.length} chars)`);
                     }
                     if (choice.value && choice.value.length > 100) {
                         validationErrors.push(`Command ${cmd.name} option ${option.name} choice ${choice.name} has value longer than 100 chars: "${choice.value}" (${choice.value.length} chars)`);
@@ -194,15 +194,15 @@ function validateCommands(commands) {
                 if (subOption.name && subOption.name.length > 32) {
                     validationErrors.push(`Command ${cmd.name} subcommand ${option.name} option ${subOption.name} has name longer than 32 chars: "${subOption.name}" (${subOption.name.length} chars)`);
                 }
-                if (subOption.description && subOption.description.length > 110) {
-                    validationErrors.push(`Command ${cmd.name} subcommand ${option.name} option ${subOption.name} has description longer than 110 chars: "${subOption.description}" (${subOption.description.length} chars)`);
+                if (subOption.description && subOption.description.length > 100) {
+                    validationErrors.push(`Command ${cmd.name} subcommand ${option.name} option ${subOption.name} has description longer than Discord's 100-character limit: "${subOption.description}" (${subOption.description.length} chars)`);
                 }
 
                 if (!subOption.choices) continue;
 
                 for (const choice of subOption.choices) {
-                    if (choice.name && choice.name.length > 110) {
-                        validationErrors.push(`Command ${cmd.name} subcommand ${option.name} option ${subOption.name} choice ${choice.name} has name longer than 110 chars: "${choice.name}" (${choice.name.length} chars)`);
+                    if (choice.name && choice.name.length > 100) {
+                        validationErrors.push(`Command ${cmd.name} subcommand ${option.name} option ${subOption.name} choice ${choice.name} has name longer than Discord's 100-character limit: "${choice.name}" (${choice.name.length} chars)`);
                     }
                     if (choice.value && choice.value.length > 100) {
                         validationErrors.push(`Command ${cmd.name} subcommand ${option.name} option ${subOption.name} choice ${choice.name} has value longer than 100 chars: "${choice.name}" (${choice.name.length} chars)`);
@@ -240,10 +240,39 @@ async function registerGlobalCommands(client, clientId, commands, totalSubcomman
 
     const commandsToRegister = prepareCommandsForRegistration(commands);
 
-    logger.info(`Registering ${commandsToRegister.length} global commands...`);
-    await client.rest.put(`/applications/${clientId}/commands`, { body: commandsToRegister });
-    logger.info(`Successfully registered ${commandsToRegister.length} global commands`);
-    logger.info('Global commands may take up to an hour to appear in all servers on first deploy');
+    const registrationRoute = `/applications/${clientId}/commands`;
+    const registrationStartedAt = Date.now();
+    logger.info(`Sending global command registration request for ${commandsToRegister.length} commands to Discord...`);
+
+    let registeredCommands;
+    try {
+        registeredCommands = await client.rest.put(registrationRoute, { body: commandsToRegister });
+    } catch (error) {
+        logger.error('Discord rejected or failed the global command registration request', {
+            message: error?.message || String(error),
+            name: error?.name || null,
+            code: error?.code || null,
+            status: error?.status || error?.httpStatus || null,
+            method: error?.method || null,
+            url: error?.url || null,
+            rawError: error?.rawError || error?.data || null,
+            elapsedMs: Date.now() - registrationStartedAt
+        });
+        throw error;
+    }
+
+    const registeredCount = Array.isArray(registeredCommands) ? registeredCommands.length : null;
+    logger.info(`Discord completed the global command registration request in ${Date.now() - registrationStartedAt}ms; returned ${registeredCount ?? 'an unexpected response'} command objects`);
+
+    if (Array.isArray(registeredCommands)) {
+        const returnedNames = registeredCommands.map(command => command.name).filter(Boolean);
+        logger.info(`Discord reports ${returnedNames.length} registered global commands: ${returnedNames.join(', ')}`);
+        if (returnedNames.length !== commandsToRegister.length) {
+            logger.warn(`Registration response count mismatch: sent ${commandsToRegister.length}, received ${returnedNames.length}`);
+        }
+    }
+
+    logger.info('Global command registration request completed. Global commands may take up to an hour to appear in all servers on first deploy');
 }
 
 export async function registerCommands(client, options = {}) {
