@@ -1,6 +1,7 @@
 // moderationService.js
 
-import { PermissionFlagsBits } from 'discord.js';
+import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
+import { getColor } from '../../config/bot.js';
 import { logger } from '../../utils/logger.js';
 import { TitanBotError, ErrorTypes } from '../../utils/errorHandler.js';
 import { logModerationAction } from '../../utils/moderation.js';
@@ -11,6 +12,32 @@ function getTargetLabel(target) {
 
 function getHighestRole(member) {
   return member?.roles?.highest ?? null;
+}
+
+export async function sendModerationNotice({ user, guild, moderator, action, reason, caseId, duration }) {
+  if (!user || !guild || !moderator) return false;
+  try {
+    const embed = new EmbedBuilder()
+      .setColor(getColor('moderation'))
+      .setTitle('Moderation Notice')
+      .setDescription(`A moderation action has been taken against you in **${guild.name}**.`)
+      .addFields(
+        { name: 'Action', value: String(action).slice(0, 1024), inline: true },
+        { name: 'Server', value: guild.name.slice(0, 1024), inline: true },
+        { name: 'Moderator', value: moderator.user?.tag || moderator.tag || 'Server moderation team', inline: true },
+        { name: 'Reason', value: String(reason || 'No reason provided').slice(0, 1024), inline: false },
+        ...(duration ? [{ name: 'Duration', value: String(duration).slice(0, 1024), inline: true }] : []),
+        ...(caseId ? [{ name: 'Case ID', value: `#${caseId}`, inline: true }] : []),
+      )
+      .setFooter({ text: 'Pluto ✦' })
+      .setTimestamp();
+
+    await user.send({ embeds: [embed] });
+    return true;
+  } catch (error) {
+    logger.warn(`Could not DM moderation notice to ${user.id} in guild ${guild.id}: ${error.message}`);
+    return false;
+  }
 }
 
 export class ModerationService {
@@ -193,6 +220,7 @@ export class ModerationService {
         }
       });
 
+      await sendModerationNotice({ user, guild, moderator, action: 'Ban', reason, caseId });
       logger.info(`User banned: ${user.tag} by ${moderator.user.tag} in ${guild.name}`);
       
       return {
@@ -250,6 +278,7 @@ export class ModerationService {
         }
       });
 
+      await sendModerationNotice({ user: member.user, guild, moderator, action: 'Kick', reason, caseId });
       logger.info(`User kicked: ${member.user.tag} by ${moderator.user.tag} in ${guild.name}`);
       
       return {
@@ -311,6 +340,7 @@ export class ModerationService {
         }
       });
 
+      await sendModerationNotice({ user: member.user, guild, moderator, action: 'Timeout', reason, duration: `${durationMinutes} minutes`, caseId });
       logger.info(`User timed out: ${member.user.tag} by ${moderator.user.tag} in ${guild.name}`);
       
       return {
@@ -362,7 +392,7 @@ export class ModerationService {
 
       await member.timeout(null, reason);
 
-      await logModerationAction({
+      const caseId = await logModerationAction({
         client: guild.client,
         guild,
         event: {
@@ -377,6 +407,7 @@ export class ModerationService {
         }
       });
 
+      await sendModerationNotice({ user: member.user, guild, moderator, action: 'Timeout Removed', reason, caseId });
       logger.info(`Timeout removed: ${member.user.tag} by ${moderator.user.tag} in ${guild.name}`);
       
       return {
@@ -431,6 +462,7 @@ export class ModerationService {
         }
       });
 
+      await sendModerationNotice({ user, guild, moderator, action: 'Unban', reason, caseId });
       logger.info(`User unbanned: ${user.tag} by ${moderator.user.tag} in ${guild.name}`);
       
       return {
