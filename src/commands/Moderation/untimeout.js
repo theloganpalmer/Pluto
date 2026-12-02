@@ -15,8 +15,9 @@ export default {
                 .setDescription("User to untimeout")
                 .setRequired(true),
         )
-        .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers),
+        ,
     category: "moderation",
+    requiredPermissions: PermissionFlagsBits.ModerateMembers,
 
     async execute(interaction, config, client) {
         const deferSuccess = await InteractionHelper.safeDefer(interaction);
