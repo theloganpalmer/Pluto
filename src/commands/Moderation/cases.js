@@ -40,6 +40,10 @@ export default {
                 .setDescription('New reason for the selected case')
                 .setMaxLength(500)
         )
+        .addBooleanOption(option =>
+            option.setName('statistics')
+                .setDescription('Show moderation statistics instead of the case list')
+        )
         .addIntegerOption(option =>
             option.setName('limit')
                 .setDescription('Number of cases to show (default: 10)')
@@ -95,6 +99,32 @@ export default {
                 return await InteractionHelper.safeEditReply(interaction, {
                     embeds: [successEmbed('Case Reason Updated', `Reason for case **#${caseIdToEdit}** has been updated.\n\n**New reason:** ${newReason.trim()}`)],
                 });
+            }
+
+            if (interaction.options.getBoolean('statistics')) {
+                const allCases = await getModerationCases(interaction.guild.id, { limit: 1000 });
+                const count = (action) => allCases.filter((entry) => entry.action === action).length;
+                const statsEmbed = createEmbed({
+                    title: 'Moderation Statistics',
+                    description: [
+                        `**Total retained cases:** ${allCases.length}`,
+                        '',
+                        `**Bans:** ${count('Member Banned')}`,
+                        `**Softbans:** ${count('Member Softbanned')}`,
+                        `**Kicks:** ${count('Member Kicked')}`,
+                        `**Timeouts:** ${count('Member Timed Out')}`,
+                        `**Timeout removals:** ${count('Member Untimeouted')}`,
+                        `**Unbans:** ${count('Member Unbanned')}`,
+                        `**Warnings issued:** ${count('User Warned')}`,
+                        `**Warning changes:** ${count('Warning Deleted') + count('Warnings Cleared')}`,
+                        `**Purges:** ${count('Messages Purged')}`,
+                        `**Channel locks:** ${count('Channel Locked')}`,
+                        `**Channel unlocks:** ${count('Channel Unlocked')}`,
+                        `**Slowmode changes:** ${count('Channel Slowmode Updated')}`,
+                    ].join('\\n'),
+                    footer: 'Statistics cover the latest 1,000 retained cases.',
+                });
+                return await InteractionHelper.safeEditReply(interaction, { embeds: [statsEmbed] });
             }
 
             const filterType = interaction.options.getString('filter') || 'all';
