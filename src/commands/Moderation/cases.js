@@ -8,7 +8,7 @@ export default {
     data: new SlashCommandBuilder()
         .setName('cases')
         .setDescription('View moderation cases and audit logs')
-        .setDefaultMemberPermissions(PermissionFlagsBits.ViewAuditLog)
+        
         .setDMPermission(false)
         .addStringOption(option =>
             option.setName('filter')
@@ -33,6 +33,7 @@ export default {
         ),
 
     category: 'moderation',
+    requiredPermissions: PermissionFlagsBits.ViewAuditLog,
 
     async execute(interaction, config, client) {
         const deferSuccess = await InteractionHelper.safeDefer(interaction);
