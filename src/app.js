@@ -91,8 +91,12 @@ class TitanBot extends Client {
       startupLog('Discord login successful');
       
       startupLog('Registering slash commands globally...');
-      await this.registerCommands();
-      startupLog('Slash commands registration complete');
+      const commandsRegistered = await this.registerCommands();
+      if (commandsRegistered) {
+        startupLog('Global slash command registration verified by Discord.');
+      } else {
+        startupLog('Global slash command registration was not confirmed. Pluto will remain online; registration needs attention.');
+      }
       
       const databaseMode = dbStatus.isDegraded
         ? 'Optional in-memory mode (data resets after restart)'
@@ -329,14 +333,15 @@ class TitanBot extends Client {
   }
 
   async registerCommands() {
-    logger.info('Starting global slash command registration (15s request timeout, 0 retries)...');
+    logger.info('Starting global slash command registration through the connected Discord application...');
     const startedAt = Date.now();
     try {
       await registerSlashCommands(this, { clientId: this.config.bot.clientId });
-      logger.info(`Global slash command registration function returned after ${Date.now() - startedAt}ms.`);
+      logger.info(`Global slash command registration verified after ${Date.now() - startedAt}ms.`);
+      return true;
     } catch (error) {
-      logger.error(`Global slash command registration function failed after ${Date.now() - startedAt}ms: ${error.message}`);
-      logger.error('Pluto will remain online; slash command registration can be retried without taking the bot offline.');
+      logger.error(`Global slash command registration failed after ${Date.now() - startedAt}ms: ${error.message}`);
+      logger.error('Pluto will remain online, but global slash commands were NOT confirmed.');
       return false;
     }
   }
