@@ -1,5 +1,6 @@
 import { PermissionsBitField, ChannelType } from 'discord.js';
 import { setLogChannel } from '../../../services/loggingService.js';
+import { logEvent } from '../../../utils/moderation.js';
 import { successEmbed } from '../../../utils/embeds.js';
 import { InteractionHelper } from '../../../utils/interactionHelper.js';
 import { logger } from '../../../utils/logger.js';
@@ -43,6 +44,17 @@ export default {
       }
 
       await setLogChannel(client, interaction.guildId, destination, channel.id);
+      await logEvent({
+        client,
+        guild: interaction.guild,
+        event: {
+          action: 'Log Channel Activated',
+          target: `${channel.name} (${channel.id})`,
+          executor: `${interaction.user.tag} (${interaction.user.id})`,
+          reason: 'Audit log destination configured',
+          metadata: { channelId: channel.id, moderatorId: interaction.user.id },
+        },
+      });
 
       return InteractionHelper.safeEditReply(interaction, {
         embeds: [successEmbed(
