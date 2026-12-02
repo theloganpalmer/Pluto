@@ -15,12 +15,12 @@ function getSubcommandInfo(commandData) {
     
     if (commandData.options) {
         for (const option of commandData.options) {
-if (option.type === 1) {
+            if (option.type === 1) {
                 subcommands.push(option.name);
-} else if (option.type === 2) {
+            } else if (option.type === 2) {
                 if (option.options) {
                     for (const subOption of option.options) {
-if (subOption.type === 1) {
+                        if (subOption.type === 1) {
                             subcommands.push(`${option.name}/${subOption.name}`);
                         }
                     }
@@ -54,15 +54,7 @@ async function getAllFiles(directory, fileList = []) {
 export async function loadCommands(client) {
     client.commands = new Collection();
     const commandsPath = path.join(__dirname, '../../commands');
-    const allCommandFiles = await getAllFiles(commandsPath);
-    // Pluto is now a moderation bot. Only moderation, logging and essential setup/help commands load.
-    const commandFiles = allCommandFiles.filter((filePath) => {
-        const relative = path.relative(commandsPath, filePath).replace(/\\/g, '/');
-        return relative.startsWith('Moderation/')
-            || relative.startsWith('Logging/')
-            || relative === 'Core/configWizard.js'
-            || relative === 'Core/help.js';
-    });
+    const commandFiles = await getAllFiles(commandsPath);
     
     logger.info(`Found ${commandFiles.length} command files to load`);
     
@@ -70,7 +62,7 @@ export async function loadCommands(client) {
     
     for (const filePath of commandFiles) {
         try {
-            const normalizedPath = filePath.replace(/\\/g, '/');
+            const normalizedPath = filePath.replace(/\\\\/g, '/');
             
             const commandName = path.basename(filePath, '.js');
             const commandDir = path.dirname(filePath);
@@ -91,7 +83,6 @@ export async function loadCommands(client) {
             
             if (!uniqueCommandNames.has(primaryCommandName)) {
                 uniqueCommandNames.add(primaryCommandName);
-                
                 client.commands.set(primaryCommandName, command);
             }
             
@@ -171,9 +162,7 @@ function validateCommands(commands) {
             validationErrors.push(`Command ${cmd.name} has description longer than 110 chars: "${cmd.description}" (${cmd.description.length} chars)`);
         }
 
-        if (!cmd.options) {
-            continue;
-        }
+        if (!cmd.options) continue;
 
         for (const option of cmd.options) {
             if (option.name && option.name.length > 32) {
@@ -194,9 +183,7 @@ function validateCommands(commands) {
                 }
             }
 
-            if (!option.options) {
-                continue;
-            }
+            if (!option.options) continue;
 
             for (const subOption of option.options) {
                 if (subOption.name && subOption.name.length > 32) {
@@ -206,16 +193,14 @@ function validateCommands(commands) {
                     validationErrors.push(`Command ${cmd.name} subcommand ${option.name} option ${subOption.name} has description longer than 110 chars: "${subOption.description}" (${subOption.description.length} chars)`);
                 }
 
-                if (!subOption.choices) {
-                    continue;
-                }
+                if (!subOption.choices) continue;
 
                 for (const choice of subOption.choices) {
                     if (choice.name && choice.name.length > 110) {
                         validationErrors.push(`Command ${cmd.name} subcommand ${option.name} option ${subOption.name} choice ${choice.name} has name longer than 110 chars: "${choice.name}" (${choice.name.length} chars)`);
                     }
                     if (choice.value && choice.value.length > 100) {
-                        validationErrors.push(`Command ${cmd.name} subcommand ${option.name} option ${subOption.name} choice ${choice.name} has value longer than 100 chars: "${choice.value}" (${choice.value.length} chars)`);
+                        validationErrors.push(`Command ${cmd.name} subcommand ${option.name} option ${subOption.name} choice ${choice.name} has value longer than 100 chars: "${choice.name}" (${choice.name.length} chars)`);
                     }
                 }
             }
@@ -234,9 +219,7 @@ function prepareCommandsForRegistration(commands) {
         logger.warn(`Command count (${commands.length}) is near Discord's ${MAX_COMMANDS} global command limit`);
     }
 
-    if (commands.length <= MAX_COMMANDS) {
-        return commands;
-    }
+    if (commands.length <= MAX_COMMANDS) return commands;
 
     logger.warn(`Command count (${commands.length}) exceeds Discord limit (${MAX_COMMANDS}), truncating...`);
     const truncated = commands.slice(0, MAX_COMMANDS);
@@ -245,13 +228,8 @@ function prepareCommandsForRegistration(commands) {
 }
 
 async function registerGlobalCommands(client, clientId, commands, totalSubcommands) {
-    if (!clientId) {
-        throw new Error('CLIENT_ID is required for slash command registration');
-    }
-
-    if (!client.rest) {
-        throw new Error('Discord REST client is not available for slash command registration');
-    }
+    if (!clientId) throw new Error('CLIENT_ID is required for slash command registration');
+    if (!client.rest) throw new Error('Discord REST client is not available for slash command registration');
 
     logger.info(`Preparing to register ${totalSubcommands + commands.length} commands globally`);
     logger.info('Validating commands before registration...');
