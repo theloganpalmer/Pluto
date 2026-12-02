@@ -54,7 +54,15 @@ async function getAllFiles(directory, fileList = []) {
 export async function loadCommands(client) {
     client.commands = new Collection();
     const commandsPath = path.join(__dirname, '../../commands');
-    const commandFiles = await getAllFiles(commandsPath);
+    const allCommandFiles = await getAllFiles(commandsPath);
+    // Pluto is now a moderation bot. Only moderation, logging and essential setup/help commands load.
+    const commandFiles = allCommandFiles.filter((filePath) => {
+        const relative = path.relative(commandsPath, filePath).replace(/\\/g, '/');
+        return relative.startsWith('Moderation/')
+            || relative.startsWith('Logging/')
+            || relative === 'Core/configWizard.js'
+            || relative === 'Core/help.js';
+    });
     
     logger.info(`Found ${commandFiles.length} command files to load`);
     
