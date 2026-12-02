@@ -7,9 +7,11 @@ import {
 import { createEmbed, successEmbed, infoEmbed } from '../../utils/embeds.js';
 import { getGuildConfig, updateGuildConfig } from '../../services/config/guildConfig.js';
 
-function canManageSettings(member, guild) {
+function canManageSettings(member, guild, config) {
+  const managerRoles = Array.isArray(config?.managerRoles) ? config.managerRoles : [];
+  const hasManagerRole = managerRoles.some((roleId) => member.roles?.cache?.has(roleId));
   return guild.ownerId === member.id || member.permissions.has(PermissionFlagsBits.Administrator)
-    || member.permissions.has(PermissionFlagsBits.ManageGuild);
+    || member.permissions.has(PermissionFlagsBits.ManageGuild) || hasManagerRole;
 }
 
 export default {
@@ -17,7 +19,6 @@ export default {
     .setName('modconfig')
     .setDescription('Configure Pluto moderation roles and logging.')
     .setDMPermission(false)
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addSubcommand((sub) => sub.setName('manager-add').setDescription('Add a manager role.')
       .addRoleOption((o) => o.setName('role').setDescription('Role allowed to manage moderation settings.').setRequired(true)))
     .addSubcommand((sub) => sub.setName('manager-remove').setDescription('Remove a manager role.')
@@ -33,11 +34,12 @@ export default {
   category: 'Moderation',
 
   async execute(interaction, _config, client) {
-    if (!interaction.guild || !canManageSettings(interaction.member, interaction.guild)) {
+    if (!interaction.guild) return;
+    const current = await getGuildConfig(client, interaction.guild.id);
+    if (!canManageSettings(interaction.member, interaction.guild, current)) {
       return interaction.reply({ embeds: [infoEmbed('Permission Required', 'Only the server owner, an administrator, or a member with Manage Server can change moderation settings.')], flags: MessageFlags.Ephemeral });
     }
 
-    const current = await getGuildConfig(client, interaction.guild.id);
     const sub = interaction.options.getSubcommand();
 
     if (sub === 'manager-add' || sub === 'manager-remove') {
