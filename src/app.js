@@ -84,7 +84,7 @@ class TitanBot extends Client {
       await this.loadHandlers();
       startupLog('Handlers loaded');
 
-      initializeMusic(this);
+      if (config.features?.music) initializeMusic(this);
       
       startupLog('Logging into Discord...');
       await this.login(this.config.bot.token);
@@ -248,9 +248,15 @@ class TitanBot extends Client {
   }
 
   setupCronJobs() {
-    cron.schedule('0 6 * * *', runSafeTask('birthday_check', () => checkBirthdays(this)));
-    cron.schedule('* * * * *', runSafeTask('giveaway_check', () => checkGiveaways(this)));
-    cron.schedule('*/15 * * * *', runSafeTask('counter_update', () => this.updateAllCounters()));
+    if (config.features?.birthday) {
+      cron.schedule('0 6 * * *', runSafeTask('birthday_check', () => checkBirthdays(this)));
+    }
+    if (config.features?.giveaways) {
+      cron.schedule('* * * * *', runSafeTask('giveaway_check', () => checkGiveaways(this)));
+    }
+    if (config.features?.counter) {
+      cron.schedule('*/15 * * * *', runSafeTask('counter_update', () => this.updateAllCounters()));
+    }
   }
 
   async updateAllCounters() {
