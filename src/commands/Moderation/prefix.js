@@ -2,8 +2,9 @@ import { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } from 'discord.
 import { getGuildConfig, updateGuildConfig } from '../../services/config/guildConfig.js';
 import { logEvent } from '../../utils/moderation.js';
 import { successEmbed, infoEmbed } from '../../utils/embeds.js';
+import { getCommandPrefix } from '../../config/bot.js';
 
-const DEFAULT_PREFIX = '!';
+const DEFAULT_PREFIX = getCommandPrefix();
 
 function canManagePrefix(interaction) {
   return Boolean(
