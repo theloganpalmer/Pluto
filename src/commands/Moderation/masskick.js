@@ -125,6 +125,7 @@ export default {
                             }
                         }
                     });
+                    results.successful[results.successful.length - 1].caseId = caseId;
                     await sendModerationNotice({ user: member.user, guild: interaction.guild, moderator: interaction.member, action: 'Mass Kick', reason, caseId });
 
                 } catch (error) {
