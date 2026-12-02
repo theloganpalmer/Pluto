@@ -47,9 +47,10 @@ export default {
                 .addChannelTypes(...TEXT_CHANNEL_TYPES)
                 .setRequired(false),
         )
-        .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
+        
         .setDMPermission(false),
     category: 'moderation',
+    requiredPermissions: PermissionFlagsBits.ManageMessages,
     abuseProtection: { maxAttempts: 8, windowMs: 60_000 },
 
     async execute(interaction, _config, client) {
