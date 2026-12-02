@@ -336,7 +336,8 @@ class TitanBot extends Client {
       logger.info(`Global slash command registration function returned after ${Date.now() - startedAt}ms.`);
     } catch (error) {
       logger.error(`Global slash command registration function failed after ${Date.now() - startedAt}ms: ${error.message}`);
-      throw error;
+      logger.error('Pluto will remain online; slash command registration can be retried without taking the bot offline.');
+      return false;
     }
   }
 
