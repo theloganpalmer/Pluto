@@ -211,7 +211,7 @@ class TitanBot extends Client {
 
     app.get('/', (req, res) => {
       res.status(200).json({ 
-        message: 'TitanBot System Online',
+        message: 'Pluto Moderation Bot Online',
         version: pkg.version,
         timestamp: new Date().toISOString()
       });
