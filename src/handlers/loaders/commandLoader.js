@@ -231,7 +231,9 @@ function prepareCommandsForRegistration(commands) {
 
 async function registerGlobalCommands(client, clientId, commands, totalSubcommands) {
     if (!clientId) throw new Error('CLIENT_ID is required for global slash command registration');
-    if (!client.rest) throw new Error('Discord REST client is not available for slash command registration');
+
+    const token = client.config?.bot?.token || client.token;
+    if (!token) throw new Error('Discord bot token is unavailable for global slash command registration');
 
     logger.info(`Preparing to register ${totalSubcommands + commands.length} global commands`);
     logger.info('Validating commands before registration...');
@@ -239,37 +241,79 @@ async function registerGlobalCommands(client, clientId, commands, totalSubcomman
     logger.info('Command validation passed');
 
     const commandsToRegister = prepareCommandsForRegistration(commands);
-
-    const registrationRoute = `/applications/${clientId}/commands`;
+    const registrationUrl = `https://discord.com/api/v10/applications/${clientId}/commands`;
     const registrationStartedAt = Date.now();
     logger.info(`Sending global command registration request for ${commandsToRegister.length} commands to Discord...`);
 
     let registeredCommands;
-    try {
-        registeredCommands = await client.rest.put(registrationRoute, { body: commandsToRegister });
-    } catch (error) {
-        logger.error('Discord rejected or failed the global command registration request', {
-            message: error?.message || String(error),
-            name: error?.name || null,
-            code: error?.code || null,
-            status: error?.status || error?.httpStatus || null,
-            method: error?.method || null,
-            url: error?.url || null,
-            rawError: error?.rawError || error?.data || null,
-            elapsedMs: Date.now() - registrationStartedAt
-        });
-        throw error;
+    let lastError;
+
+    // Use a bounded native fetch request here so startup cannot silently wait forever
+    // inside the REST queue. Retry transient network/API failures and honor Discord 429s.
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+        try {
+            const response = await fetch(registrationUrl, {
+                method: 'PUT',
+                headers: {
+                    Authorization: `Bot ${token}`,
+                    'Content-Type': 'application/json',
+                    'User-Agent': 'DiscordBot (https://github.com/theloganpalmer/Pluto, 2.1.0)'
+                },
+                body: JSON.stringify(commandsToRegister),
+                signal: AbortSignal.timeout(30000)
+            });
+
+            const responseText = await response.text();
+            let responseBody = null;
+            try {
+                responseBody = responseText ? JSON.parse(responseText) : null;
+            } catch {
+                responseBody = responseText;
+            }
+
+            if (response.status === 429) {
+                const retryAfterSeconds = Number(responseBody?.retry_after ?? response.headers.get('Retry-After') ?? 1);
+                if (attempt < 3) {
+                    const waitMs = Math.min(Math.max(retryAfterSeconds * 1000, 1000), 30000);
+                    logger.warn(`Discord rate-limited global command registration. Retrying in ${waitMs}ms (attempt ${attempt}/3).`);
+                    await new Promise(resolve => setTimeout(resolve, waitMs));
+                    continue;
+                }
+            } else if (response.ok) {
+                registeredCommands = responseBody;
+                break;
+            } else if (response.status >= 500 && attempt < 3) {
+                logger.warn(`Discord returned HTTP ${response.status} during global command registration. Retrying (attempt ${attempt}/3).`);
+                await new Promise(resolve => setTimeout(resolve, attempt * 1500));
+                continue;
+            } else {
+                const error = new Error(`Discord global command registration failed with HTTP ${response.status}: ${JSON.stringify(responseBody)}`);
+                error.status = response.status;
+                error.data = responseBody;
+                throw error;
+            }
+        } catch (error) {
+            lastError = error;
+            if (attempt < 3 && (!error.status || error.status >= 500 || error.name === 'TimeoutError' || error.name === 'TypeError')) {
+                logger.warn(`Global command registration attempt ${attempt}/3 failed: ${error.message}. Retrying shortly.`);
+                await new Promise(resolve => setTimeout(resolve, attempt * 1500));
+                continue;
+            }
+            throw error;
+        }
     }
 
-    const registeredCount = Array.isArray(registeredCommands) ? registeredCommands.length : null;
-    logger.info(`Discord completed the global command registration request in ${Date.now() - registrationStartedAt}ms; returned ${registeredCount ?? 'an unexpected response'} command objects`);
+    if (!Array.isArray(registeredCommands)) {
+        throw lastError || new Error('Discord did not return a valid global command registration response');
+    }
 
-    if (Array.isArray(registeredCommands)) {
-        const returnedNames = registeredCommands.map(command => command.name).filter(Boolean);
-        logger.info(`Discord reports ${returnedNames.length} registered global commands: ${returnedNames.join(', ')}`);
-        if (returnedNames.length !== commandsToRegister.length) {
-            logger.warn(`Global registration response count mismatch: sent ${commandsToRegister.length}, received ${returnedNames.length}`);
-        }
+    const registeredCount = registeredCommands.length;
+    logger.info(`Discord completed the global command registration request in ${Date.now() - registrationStartedAt}ms; returned ${registeredCount} command objects`);
+
+    const returnedNames = registeredCommands.map(command => command.name).filter(Boolean);
+    logger.info(`Discord reports ${returnedNames.length} registered global commands: ${returnedNames.join(', ')}`);
+    if (returnedNames.length !== commandsToRegister.length) {
+        logger.warn(`Global registration response count mismatch: sent ${commandsToRegister.length}, received ${returnedNames.length}`);
     }
 
     logger.info('Global command registration request completed. Commands will propagate to servers where Pluto is installed.');
