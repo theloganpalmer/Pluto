@@ -68,6 +68,7 @@ class WarningService {
   static async removeWarning(guildId, userId, warningId) {
     const key = getWarningsKey(guildId, userId);
     const warnings = await getFromDb(key, []);
+    if (!Array.isArray(warnings)) throw createError('Corrupted warning data', ErrorTypes.DATABASE, 'Warning data could not be read. Please try again.', { guildId, userId, service: 'warningService', operation: 'removeWarning' });
 
     const index = warnings.findIndex(w => w.id === warningId);
     if (index === -1) {
