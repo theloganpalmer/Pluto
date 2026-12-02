@@ -23,8 +23,8 @@ export const botConfig = {
     // 5 = Competing
     activities: [
       {
-        name: "Your server!",
-        type: 3, // Watching
+        name: "Munching.. On 652 lines of code!",
+        type: 0, // Playing
       },
     ],
   },
