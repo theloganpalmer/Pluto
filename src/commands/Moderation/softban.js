@@ -5,11 +5,12 @@ import { logModerationAction } from '../../utils/moderation.js';
 
 export default {
   category: 'Moderation',
+    requiredPermissions: PermissionFlagsBits.BanMembers,
   data: new SlashCommandBuilder()
     .setName('softban')
     .setDescription('Ban and immediately unban a member to remove recent messages.')
     .setDMPermission(false)
-    .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers)
+    
     .addUserOption((o) => o.setName('target').setDescription('Member to softban').setRequired(true))
     .addIntegerOption((o) => o.setName('delete-days').setDescription('Days of messages to delete (0-7)').setMinValue(0).setMaxValue(7))
     .addStringOption((o) => o.setName('reason').setDescription('Reason for the softban')),
