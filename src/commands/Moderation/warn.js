@@ -3,7 +3,7 @@ import { createEmbed, errorEmbed, successEmbed, infoEmbed, warningEmbed } from '
 import { logModerationAction } from '../../utils/moderation.js';
 import { logger } from '../../utils/logger.js';
 import { WarningService } from '../../services/moderation/warningService.js';
-import { ModerationService } from '../../services/moderation/moderationService.js';
+import { ModerationService, sendModerationNotice } from '../../services/moderation/moderationService.js';
 import { TitanBotError, ErrorTypes } from '../../utils/errorHandler.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 export default {
@@ -94,6 +94,14 @@ export default {
                     warningId: id
                 }
             }
+        });
+        await sendModerationNotice({
+            user: target,
+            guild: interaction.guild,
+            moderator: interaction.member,
+            action: 'Warning',
+            reason,
+            caseId: id,
         });
 
         await InteractionHelper.safeEditReply(interaction, {
