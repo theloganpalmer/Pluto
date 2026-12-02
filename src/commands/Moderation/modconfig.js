@@ -55,6 +55,9 @@ export default {
 
     if (sub === 'manager-add' || sub === 'manager-remove') {
       const role = interaction.options.getRole('role', true);
+      if (role.id === interaction.guild.id) {
+        return interaction.reply({ embeds: [infoEmbed('Invalid Role', 'The @everyone role cannot be assigned as a moderation manager role.')], flags: MessageFlags.Ephemeral });
+      }
       const roles = new Set(Array.isArray(current.managerRoles) ? current.managerRoles : []);
       if (sub === 'manager-add') roles.add(role.id);
       else roles.delete(role.id);
@@ -88,6 +91,9 @@ export default {
 
     if (sub === 'moderator-role') {
       const role = interaction.options.getRole('role');
+      if (role?.id === interaction.guild.id) {
+        return interaction.reply({ embeds: [infoEmbed('Invalid Role', 'The @everyone role cannot be assigned as the moderator role.')], flags: MessageFlags.Ephemeral });
+      }
       await updateGuildConfig(client, interaction.guild.id, { modRole: role?.id ?? null });
       await auditConfigChange(client, interaction.guild, interaction, `Primary moderator role ${role ? `set to ${role.name} (${role.id})` : 'cleared'}`);
       return interaction.reply({
