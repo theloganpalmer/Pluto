@@ -13,10 +13,8 @@ export const LogIgnoreSchema = z
 export const LoggingChannelsSchema = z
   .object({
     audit: z.string().nullable().optional(),
-    applications: z.string().nullable().optional(),
-    reports: z.string().nullable().optional(),
   })
-  .default({ audit: null, applications: null, reports: null });
+  .default({ audit: null });
 
 export const LoggingConfigSchema = z
   .object({
@@ -104,7 +102,7 @@ export const EconomyDataSchema = z
 
 const DEFAULT_LOGGING = {
   enabled: false,
-  channels: { audit: null, applications: null, reports: null },
+  channels: { audit: null },
   ignore: { users: [], channels: [] },
   enabledEvents: {},
 };
@@ -122,13 +120,6 @@ function migrateLoggingConfig(raw = {}, legacy = {}) {
     base.channels?.audit ??
     base.channelId ??
     logChannelId ??
-    null;
-
-  const applicationsChannel = base.channels?.applications ?? null;
-
-  const reportsChannel =
-    base.channels?.reports ??
-    reportChannelId ??
     null;
 
   const ignore = {
@@ -151,8 +142,6 @@ function migrateLoggingConfig(raw = {}, legacy = {}) {
     enabled,
     channels: {
       audit: auditChannel,
-      applications: applicationsChannel,
-      reports: reportsChannel,
     },
     ignore,
     enabledEvents: base.enabledEvents ?? {},
