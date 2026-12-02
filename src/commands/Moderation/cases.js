@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, MessageFlags } from 'discord.js';
 import { createEmbed, successEmbed } from '../../utils/embeds.js';
-import { getModerationCases } from '../../utils/moderation.js';
+import { getModerationCases, updateModerationCaseReason, logEvent } from '../../utils/moderation.js';
 import { logger } from '../../utils/logger.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 import { replyUserError, ErrorTypes } from '../../utils/errorHandler.js';
@@ -31,6 +31,16 @@ export default {
                 .setDescription('Filter cases by specific user')
         )
         .addIntegerOption(option =>
+            option.setName('case_id')
+                .setDescription('Case number to edit when using new_reason')
+                .setMinValue(1)
+        )
+        .addStringOption(option =>
+            option.setName('new_reason')
+                .setDescription('New reason for the selected case')
+                .setMaxLength(500)
+        )
+        .addIntegerOption(option =>
             option.setName('limit')
                 .setDescription('Number of cases to show (default: 10)')
                 .setMinValue(1)
@@ -52,6 +62,41 @@ export default {
         }
 
         try {
+            const caseIdToEdit = interaction.options.getInteger('case_id');
+            const newReason = interaction.options.getString('new_reason');
+            if (caseIdToEdit || newReason) {
+                if (!caseIdToEdit || !newReason?.trim()) {
+                    throw new Error('To edit a case reason, provide both **case_id** and **new_reason**.');
+                }
+
+                const updated = await updateModerationCaseReason(
+                    interaction.guild.id,
+                    caseIdToEdit,
+                    newReason.trim(),
+                    interaction.user.id,
+                );
+                if (!updated.success) {
+                    throw new Error(`Case #${caseIdToEdit} was not found in this server.`);
+                }
+
+                await logEvent({
+                    client,
+                    guild: interaction.guild,
+                    event: {
+                        action: 'Case Reason Updated',
+                        target: `Case #${caseIdToEdit}`,
+                        executor: `${interaction.user.tag} (${interaction.user.id})`,
+                        reason: `Previous reason: ${updated.previousReason} | New reason: ${newReason.trim()}`,
+                        caseId: caseIdToEdit,
+                        metadata: { moderatorId: interaction.user.id, caseId: caseIdToEdit },
+                    },
+                });
+
+                return await InteractionHelper.safeEditReply(interaction, {
+                    embeds: [successEmbed('Case Reason Updated', `Reason for case **#${caseIdToEdit}** has been updated.\n\n**New reason:** ${newReason.trim()}`)],
+                });
+            }
+
             const filterType = interaction.options.getString('filter') || 'all';
             const targetUser = interaction.options.getUser('user');
             const limit = interaction.options.getInteger('limit') || 10;
