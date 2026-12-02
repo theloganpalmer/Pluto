@@ -7,7 +7,6 @@ import { getFromDb, setInDb } from './database.js';
 
 const caseIdQueues = new Map();
 const caseActionQueues = new Map();
-const caseActionQueues = new Map();
 
 const ACTION_TO_EVENT_TYPE = {
   'Member Banned': EVENT_TYPES.MODERATION_BAN,
