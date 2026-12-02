@@ -52,9 +52,12 @@ export function memberHasConfiguredModeratorRole(member, guildConfig) {
     return false;
   }
 
-  const modRoleId = normalizeRoleId(guildConfig.modRole);
+  const configuredRoles = [
+    normalizeRoleId(guildConfig.modRole),
+    ...(Array.isArray(guildConfig.managerRoles) ? guildConfig.managerRoles.map(normalizeRoleId) : []),
+  ].filter(Boolean);
 
-  return Boolean(modRoleId && member.roles.cache.has(modRoleId));
+  return configuredRoles.some((roleId) => member.roles.cache.has(roleId));
 }
 
 /**
