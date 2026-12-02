@@ -6,6 +6,7 @@ import { logger } from './logger.js';
 import { getFromDb, setInDb } from './database.js';
 
 const caseIdQueues = new Map();
+const caseActionQueues = new Map();
 
 const ACTION_TO_EVENT_TYPE = {
   'Member Banned': EVENT_TYPES.MODERATION_BAN,
@@ -227,35 +228,48 @@ export async function getModerationCases(guildId, filters = {}) {
 }
 
 export async function logModerationAction({ client, guild, event }) {
-  const caseId = await generateCaseId(client, guild.id);
-  
-  const stored = await storeModerationCase({
-    guildId: guild.id,
-    caseId,
-    caseData: {
-      action: event.action,
-      target: event.target,
-      executor: event.executor,
-      reason: event.reason,
-      duration: event.duration,
-      metadata: event.metadata,
-      targetUserId: event.metadata?.userId,
-      moderatorId: event.metadata?.moderatorId
-    }
-  });
-  
-  if (!stored) {
-    throw new Error(`Moderation action succeeded but case #${caseId} could not be saved to the database`);
-  }
+  const guildId = guild.id;
+  const previous = caseActionQueues.get(guildId) || Promise.resolve();
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const queued = previous.then(() => gate);
+  caseActionQueues.set(guildId, queued);
 
-  await logEvent({
-    client,
-    guild,
-    event: {
-      ...event,
-      caseId
+  await previous;
+  try {
+    const caseId = await generateCaseId(client, guildId);
+
+    const stored = await storeModerationCase({
+      guildId,
+      caseId,
+      caseData: {
+        action: event.action,
+        target: event.target,
+        executor: event.executor,
+        reason: event.reason,
+        duration: event.duration,
+        metadata: event.metadata,
+        targetUserId: event.metadata?.userId,
+        moderatorId: event.metadata?.moderatorId,
+      },
+    });
+
+    if (!stored) {
+      throw new Error(`Moderation action succeeded but case #${caseId} could not be saved to the database`);
     }
-  });
-  
-  return caseId;
+
+    await logEvent({
+      client,
+      guild,
+      event: {
+        ...event,
+        caseId,
+      },
+    });
+
+    return caseId;
+  } finally {
+    release();
+    if (caseActionQueues.get(guildId) === queued) caseActionQueues.delete(guildId);
+  }
 }
