@@ -51,12 +51,11 @@ function formatCategoryName(rawCategory) {
 
 export async function createInitialHelpMenu(client) {
     const commandsPath = path.join(__dirname, "../../commands");
-    const categoryDirs = (
-        await fs.readdir(commandsPath, { withFileTypes: true })
-    )
-        .filter((dirent) => dirent.isDirectory())
-        .map((dirent) => dirent.name)
-        .sort();
+    const categoryDirs = [...new Set(
+        [...(client.commands?.values?.() || [])]
+            .map((command) => command.category)
+            .filter(Boolean)
+    )].sort();
 
     const options = [
         {
@@ -78,7 +77,7 @@ export async function createInitialHelpMenu(client) {
     const botName = client?.user?.username || "Bot";
     const embed = createEmbed({
         title: `📖 ${botName} Help`,
-        description: 'Set up your server, pick what to enable, then browse commands below.',
+        description: 'Pluto is a focused moderation bot. Browse its moderation and configuration commands below.',
         color: 'primary',
         thumbnail: client.user?.displayAvatarURL?.({ size: 1024 }),
         fields: [
