@@ -11,7 +11,7 @@ const interactionTypes = ['buttons', 'selectMenus', 'modals'];
 
 // Only load interactive components that belong to moderation, logging, or DM workflows.
 const ALLOWED_INTERACTION_PATH = /(^|[\\/._-])(moderation|moderationlogs|logging|logs|dm|dms|directmessage|directmessages)([\\/._-]|$)/i;
-const MODERATION_ACTION_FILE = /(^|[\\/._-])(case|warn|warning|ban|unban|kick|softban|timeout|untimeout|purge|lock|unlock|massban|masskick|modconfig|moderator|manager)([\\/._-]|$)/i;
+const MODERATION_ACTION_FILE = /(^|[\\/._-])(case|warn|warning|warnings|ban|unban|kick|softban|timeout|untimeout|purge|lock|unlock|massban|masskick|modconfig|moderator|manager)([\\/._-]|$)/i;
 
 function isAllowedInteraction(relativePath) {
   return ALLOWED_INTERACTION_PATH.test(relativePath) || MODERATION_ACTION_FILE.test(relativePath);
