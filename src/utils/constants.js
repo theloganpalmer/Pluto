@@ -27,6 +27,8 @@ export const DEFAULT_GUILD_CONFIG = {
     birthdayChannelId: null,
     premiumRoleId: null,
     modRole: null,
+    managerRoles: [],
+    moderationDms: true,
     adminRole: null,
     welcomeChannel: null,
     autoRole: null,
