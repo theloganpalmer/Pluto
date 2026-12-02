@@ -4,11 +4,12 @@ import { logEvent } from '../../utils/moderation.js';
 
 export default {
   category: 'Moderation',
+    requiredPermissions: PermissionFlagsBits.ManageChannels,
   data: new SlashCommandBuilder()
     .setName('slowmode')
     .setDescription('Set or clear slowmode in a text channel.')
     .setDMPermission(false)
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
+    
     .addIntegerOption((o) => o.setName('seconds').setDescription('Delay between messages, 0 to disable (max 21600)').setMinValue(0).setMaxValue(21600).setRequired(true))
     .addChannelOption((o) => o.setName('channel').setDescription('Channel to configure, defaults to this channel.')),
 
