@@ -28,9 +28,10 @@ export default {
                 .setDescription("Send the message anonymously (default: false)")
                 .setRequired(false)
         )
-        .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
+        
         .setDMPermission(false),
     category: "moderation",
+    requiredPermissions: PermissionFlagsBits.ModerateMembers,
 
     async execute(interaction, config, client) {
         const deferSuccess = await InteractionHelper.safeDefer(interaction);
