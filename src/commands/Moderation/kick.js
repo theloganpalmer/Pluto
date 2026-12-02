@@ -17,8 +17,9 @@ export default {
         .addStringOption((option) =>
             option.setName("reason").setDescription("Reason for the kick"),
         )
-        .setDefaultMemberPermissions(PermissionFlagsBits.KickMembers),
+        ,
     category: "moderation",
+    requiredPermissions: PermissionFlagsBits.KickMembers,
 
     async execute(interaction, config, client) {
         const targetUser = interaction.options.getUser("target");
