@@ -9,6 +9,7 @@ export const GUILD_CONFIG_DEFAULTS = {
     ...DEFAULT_GUILD_CONFIG,
     prefix: getCommandPrefix(),
     managerRoles: [],
+    moderationDms: true,
     welcomeMessage: BotConfig.welcome?.defaultWelcomeMessage || 'Welcome {user} to {server}!',
     dmOnClose: true,
     disabledCommands: {},
