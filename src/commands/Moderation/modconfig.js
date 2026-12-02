@@ -66,7 +66,7 @@ export default {
       await auditConfigChange(client, interaction.guild, interaction, `${sub === 'manager-add' ? 'Added' : 'Removed'} manager role ${role.name} (${role.id})`);
       return interaction.reply({
         embeds: [successEmbed(sub === 'manager-add' ? 'Manager Role Added' : 'Manager Role Removed',
-          sub === 'manager-add' ? `${role} can now manage moderation settings and use moderation commands.` : `${role} was removed from the manager role list.`)],
+          sub === 'manager-add' ? `${role} can now use moderation commands.` : `${role} was removed from the manager role list.`)],
         flags: MessageFlags.Ephemeral,
       });
     }
