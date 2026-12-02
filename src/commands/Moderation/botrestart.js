@@ -5,7 +5,8 @@ export default {
   data: new SlashCommandBuilder()
     .setName('botrestart')
     .setDescription('Restart Pluto (official support server administrators only)')
-    .setDMPermission(false),
+    .setDMPermission(false)
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   category: 'Moderation',
   supportServerOnly: true,
   prefixOnly: false,
