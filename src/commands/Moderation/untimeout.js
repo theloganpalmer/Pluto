@@ -50,7 +50,7 @@ export default {
             );
         }
 
-        await ModerationService.removeTimeoutUser({
+        const result = await ModerationService.removeTimeoutUser({
             guild: interaction.guild,
             member,
             moderator: interaction.member,
@@ -59,7 +59,7 @@ export default {
         await InteractionHelper.safeEditReply(interaction, {
             embeds: [
                 successEmbed(
-                    `🔓 **Removed timeout** from ${targetUser.tag}`,
+                    `🔓 **Removed timeout** from ${targetUser.tag}\n**Case ID:** #${result.caseId}`,
                 ),
             ],
         });
