@@ -133,6 +133,7 @@ export default {
                             }
                         }
                     });
+                    results.successful[results.successful.length - 1].caseId = caseId;
                     await sendModerationNotice({ user, guild: interaction.guild, moderator: interaction.member, action: 'Mass Ban', reason, caseId, duration: `${deleteDays} day(s) of messages deleted` });
 
                 } catch (error) {
