@@ -29,6 +29,9 @@ const ACTION_TO_EVENT_TYPE = {
   'Case Created': EVENT_TYPES.MODERATION_CONFIG,
   'Case Updated': EVENT_TYPES.MODERATION_CONFIG,
   'Case Reason Updated': EVENT_TYPES.MODERATION_CONFIG,
+  'Moderator Note Added': EVENT_TYPES.MODERATION_CONFIG,
+  'Moderator Note Removed': EVENT_TYPES.MODERATION_CONFIG,
+  'Moderator Notes Cleared': EVENT_TYPES.MODERATION_CONFIG,
 };
 
 function buildModerationLogData(event) {
