@@ -98,15 +98,25 @@ export async function logEvent({ client, guild, guildId, event }) {
 }
 
 export async function generateCaseId(client, guildId) {
+  const caseKey = `moderation_cases_${guildId}`;
+
   try {
-    const caseKey = `moderation_cases_${guildId}`;
+    // Use the database's atomic increment when available so simultaneous
+    // moderation actions in one guild cannot receive the same case number.
+    if (typeof client?.db?.increment === 'function') {
+      return await client.db.increment(caseKey, 1);
+    }
+
     const currentCase = await getFromDb(caseKey, 0);
-    const nextCase = currentCase + 1;
-    await setInDb(caseKey, nextCase);
+    const nextCase = Number(currentCase || 0) + 1;
+    const saved = await setInDb(caseKey, nextCase);
+    if (!saved) {
+      throw new Error('Database rejected the next moderation case number');
+    }
     return nextCase;
   } catch (error) {
-    logger.error("Error generating case ID:", error);
-return Date.now();
+    logger.error(`Error generating case ID for guild ${guildId}:`, error);
+    throw new Error('Could not generate a persistent moderation case ID', { cause: error });
   }
 }
 
@@ -172,7 +182,7 @@ export async function getModerationCases(guildId, filters = {}) {
 export async function logModerationAction({ client, guild, event }) {
   const caseId = await generateCaseId(client, guild.id);
   
-  await storeModerationCase({
+  const stored = await storeModerationCase({
     guildId: guild.id,
     caseId,
     caseData: {
@@ -187,6 +197,10 @@ export async function logModerationAction({ client, guild, event }) {
     }
   });
   
+  if (!stored) {
+    throw new Error(`Moderation action succeeded but case #${caseId} could not be saved to the database`);
+  }
+
   await logEvent({
     client,
     guild,
