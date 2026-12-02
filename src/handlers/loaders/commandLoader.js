@@ -232,9 +232,13 @@ function prepareCommandsForRegistration(commands) {
 async function registerGlobalCommands(client, clientId, commands, totalSubcommands) {
     if (!clientId) throw new Error('CLIENT_ID is required for global slash command registration');
 
-    const rest = client.rest;
-    if (!rest || typeof rest.put !== 'function') {
-        throw new Error('Discord REST client is unavailable; cannot register global slash commands');
+    if (!client.application?.commands || typeof client.application.commands.set !== 'function') {
+        throw new Error('Discord application command manager is unavailable. The client must be ready before global registration.');
+    }
+
+    const connectedApplicationId = client.application.id;
+    if (!connectedApplicationId || connectedApplicationId !== clientId) {
+        throw new Error(`CLIENT_ID mismatch: configured ${clientId}, connected Discord application ${connectedApplicationId || 'unknown'}`);
     }
 
     logger.info(`Preparing to register ${totalSubcommands + commands.length} global commands`);
@@ -243,29 +247,27 @@ async function registerGlobalCommands(client, clientId, commands, totalSubcomman
     logger.info('Command validation passed');
 
     const commandsToRegister = prepareCommandsForRegistration(commands);
-    const registrationRoute = `/applications/${clientId}/commands`;
     const registrationStartedAt = Date.now();
 
-    logger.info(`Sending global command registration request for ${commandsToRegister.length} commands to Discord via discord.js REST...`);
+    logger.info(`Sending ${commandsToRegister.length} global commands through Discord.js application.commands.set()...`);
 
     try {
-        const registeredCommands = await rest.put(registrationRoute, {
-            body: commandsToRegister,
-        });
+        const registeredCommands = await client.application.commands.set(commandsToRegister);
 
-        if (!Array.isArray(registeredCommands)) {
-            throw new Error('Discord returned an invalid response while registering global slash commands');
+        if (!registeredCommands || typeof registeredCommands.size !== 'number') {
+            throw new Error('Discord.js returned an invalid command collection after global registration');
         }
 
-        const returnedNames = registeredCommands.map(command => command.name).filter(Boolean);
-        logger.info(`Discord accepted global command registration in ${Date.now() - registrationStartedAt}ms; returned ${registeredCommands.length} command objects`);
+        const returnedNames = Array.from(registeredCommands.values()).map(command => command.name).filter(Boolean);
+        logger.info(`Discord accepted global command registration in ${Date.now() - registrationStartedAt}ms; returned ${registeredCommands.size} command objects`);
         logger.info(`Discord confirms ${returnedNames.length} global commands: ${returnedNames.join(', ')}`);
 
-        if (returnedNames.length !== commandsToRegister.length) {
-            logger.warn(`Global registration response count mismatch: sent ${commandsToRegister.length}, received ${returnedNames.length}`);
+        if (registeredCommands.size !== commandsToRegister.length) {
+            throw new Error(`Discord command count mismatch: sent ${commandsToRegister.length}, received ${registeredCommands.size}`);
         }
 
-        logger.info('Global slash command registration completed successfully. Commands are now registered globally and will propagate to Pluto servers.');
+        logger.info('Global slash command registration completed successfully.');
+        return registeredCommands;
     } catch (error) {
         const status = error.status ?? error.statusCode ?? 'unknown';
         const code = error.code ?? 'none';
