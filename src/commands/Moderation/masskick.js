@@ -21,8 +21,9 @@ export default {
                 .setDescription("Reason for the mass kick")
                 .setRequired(false)
         )
-        .setDefaultMemberPermissions(PermissionFlagsBits.KickMembers),
+        ,
     category: "moderation",
+    requiredPermissions: PermissionFlagsBits.KickMembers,
     abuseProtection: { maxAttempts: 3, windowMs: 60_000 },
 
     async execute(interaction, config, client) {
