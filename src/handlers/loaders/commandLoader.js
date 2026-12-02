@@ -10,6 +10,13 @@ const __dirname = path.dirname(__filename);
 const MAX_COMMANDS = 100;
 const COMMAND_COUNT_WARN_THRESHOLD = 90;
 
+// Pluto's active surface is intentionally limited to these moderation, Audit, and staff-DM commands.
+const ALLOWED_COMMAND_NAMES = new Set([
+    'ban', 'cases', 'dm', 'kick', 'lock', 'logging', 'massban', 'masskick',
+    'modconfig', 'purge', 'say', 'slowmode', 'softban', 'timeout', 'unban',
+    'unlock', 'untimeout', 'usernotes', 'warn', 'warnings',
+]);
+
 function getSubcommandInfo(commandData) {
     const subcommands = [];
     
@@ -65,6 +72,10 @@ export async function loadCommands(client) {
             const normalizedPath = filePath.replace(/\\\\/g, '/');
             
             const commandName = path.basename(filePath, '.js');
+            if (!ALLOWED_COMMAND_NAMES.has(commandName.toLowerCase())) {
+                logger.debug(`Skipping command outside Pluto's approved command list: ${commandName}`);
+                continue;
+            }
             const commandDir = path.dirname(filePath);
             const category = path.basename(commandDir);
 
