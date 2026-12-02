@@ -2,7 +2,7 @@ import { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } from 'discord.
 import { createEmbed, successEmbed, warningEmbed } from '../../utils/embeds.js';
 import { logModerationAction } from '../../utils/moderation.js';
 import { logger } from '../../utils/logger.js';
-import { ModerationService } from '../../services/moderation/moderationService.js';
+import { ModerationService, sendModerationNotice } from '../../services/moderation/moderationService.js';
 import { TitanBotError, replyUserError, ErrorTypes } from '../../utils/errorHandler.js';
 
 import { InteractionHelper } from '../../utils/interactionHelper.js';
@@ -109,7 +109,7 @@ export default {
                         userId
                     });
 
-                    await logModerationAction({
+                    const caseId = await logModerationAction({
                         client,
                         guild: interaction.guild,
                         event: {
@@ -124,6 +124,7 @@ export default {
                             }
                         }
                     });
+                    await sendModerationNotice({ user: member.user, guild: interaction.guild, moderator: interaction.member, action: 'Mass Kick', reason, caseId });
 
                 } catch (error) {
                     logger.error(`Failed to kick user ${userId}:`, error);
