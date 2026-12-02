@@ -41,7 +41,7 @@ export default {
       return interaction.reply({ embeds: [infoEmbed('Permission Required', 'You need Manage Server or Administrator to change this server prefix.')], flags: MessageFlags.Ephemeral });
     }
     const prefix = subcommand === 'set' ? interaction.options.getString('value', true).trim() : DEFAULT_PREFIX;
-    if (subcommand === 'set' && (!prefix || prefix.length > 5 || /\\s/.test(prefix) || prefix.startsWith('/'))) {
+    if (subcommand === 'set' && (!prefix || prefix.length > 5 || /\s/.test(prefix) || prefix.startsWith('/'))) {
       return interaction.reply({ embeds: [infoEmbed('Invalid Prefix', 'Choose 1 to 5 non-space characters. A prefix cannot start with /.')], flags: MessageFlags.Ephemeral });
     }
     await updateGuildConfig(client, interaction.guild.id, { prefix });
