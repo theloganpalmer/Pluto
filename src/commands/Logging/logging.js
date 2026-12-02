@@ -14,11 +14,11 @@ export default {
         .addSubcommand((subcommand) =>
             subcommand
                 .setName('channel')
-                .setDescription('Quick-set a log channel without opening the dashboard.')
+                .setDescription('Set the audit log channel.')
                 .addStringOption((option) =>
                     option
                         .setName('destination')
-                        .setDescription('Which log destination to configure.')
+                        .setDescription('Audit log destination.')
                         .setRequired(true)
                         .addChoices(
                             { name: 'Audit', value: 'audit' },
