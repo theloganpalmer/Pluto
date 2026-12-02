@@ -454,6 +454,8 @@ export const botConfig = {
     leveling: false,
     moderation: true,
     logging: true,
+    directMessages: true,
+    applications: false,
     welcome: false,
 
     // Disabled while Pluto is focused on moderation.
@@ -536,6 +538,10 @@ const COMMAND_CATEGORY_FEATURE_MAP = {
   leveling: "leveling",
   logging: "logging",
   moderation: "moderation",
+  dm: "directMessages",
+  dms: "directMessages",
+  directmessage: "directMessages",
+  directmessages: "directMessages",
   music: "music",
   reaction_roles: "reactionRoles",
   search: "search",
@@ -594,16 +600,15 @@ export function isFeatureEnabled(featureKey) {
 export function isCommandCategoryEnabled(category) {
   const normalized = normalizeCategoryKey(category);
 
-  if (!normalized || normalized === "core") {
-    return true;
+  // Pluto is intentionally restricted to moderation, logging, and moderation DMs.
+  // Do not implicitly enable unknown categories or general-purpose Core commands.
+  const allowedCategories = new Set(["moderation", "logging", "dm", "dms", "directmessage", "directmessages"]);
+  if (!allowedCategories.has(normalized)) {
+    return false;
   }
 
   const featureKey = COMMAND_CATEGORY_FEATURE_MAP[normalized];
-  if (!featureKey) {
-    return true;
-  }
-
-  return isFeatureEnabled(featureKey);
+  return featureKey ? isFeatureEnabled(featureKey) : false;
 }
 
 export function getApplicationStatusColor(status) {
