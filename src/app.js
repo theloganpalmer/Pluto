@@ -11,7 +11,7 @@ import { getServerCounters, saveServerCounters, updateCounter } from './services
 import { logger, startupLog, shutdownLog } from './utils/logger.js';
 import { checkBirthdays } from './services/birthdayService.js';
 import { checkGiveaways } from './services/giveawayService.js';
-import { loadCommands, registerCommands as registerSlashCommands, registerSupportServerCommands } from './handlers/loaders/commandLoader.js';
+import { loadCommands, registerCommands as registerSlashCommands, registerSupportServerCommands, registerCommandsInAllGuilds } from './handlers/loaders/commandLoader.js';
 import { runSafeTask, handleTaskError, ErrorCodes } from './utils/errorHandler.js';
 import { initializeMusic } from './services/music/riffySetup.js';
 import { shutdownMusic } from './services/music/playerHandler.js';
@@ -95,6 +95,9 @@ class TitanBot extends Client {
       await registerSupportServerCommands(this).catch((error) => {
         logger.error('Support-server command registration failed:', error);
       });
+      // Mirror commands into each joined guild so new/updated commands appear immediately,
+      // without waiting for Discord's global command propagation.
+      await registerCommandsInAllGuilds(this);
       if (commandsRegistered) {
         startupLog('Global slash command registration verified by Discord.');
       } else {
