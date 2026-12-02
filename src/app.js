@@ -45,7 +45,7 @@ class TitanBot extends Client {
     this.modals = new Collection();
     this.cooldowns = new Collection();
     this.db = null;
-    this.rest = new REST({ version: '10', timeout: 15000 }).setToken(config.bot.token);
+    this.rest = new REST({ version: '10', timeout: 15000, retries: 0 }).setToken(config.bot.token);
   }
 
   async start() {
@@ -329,7 +329,15 @@ class TitanBot extends Client {
   }
 
   async registerCommands() {
-    await registerSlashCommands(this, { clientId: this.config.bot.clientId });
+    logger.info('Starting global slash command registration (15s request timeout, 0 retries)...');
+    const startedAt = Date.now();
+    try {
+      await registerSlashCommands(this, { clientId: this.config.bot.clientId });
+      logger.info(`Global slash command registration function returned after ${Date.now() - startedAt}ms.`);
+    } catch (error) {
+      logger.error(`Global slash command registration function failed after ${Date.now() - startedAt}ms: ${error.message}`);
+      throw error;
+    }
   }
 
   async shutdown(reason = 'UNKNOWN') {
