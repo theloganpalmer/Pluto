@@ -1,5 +1,5 @@
 ﻿import 'dotenv/config';
-import { Client, Collection, GatewayIntentBits } from 'discord.js';
+import { Client, Collection, GatewayIntentBits, Events } from 'discord.js';
 import { REST } from '@discordjs/rest';
 import express from 'express';
 import cron from 'node-cron';
@@ -336,11 +336,35 @@ class TitanBot extends Client {
     logger.info('Starting global slash command registration through the connected Discord application...');
     const startedAt = Date.now();
     try {
-      await registerSlashCommands(this, { clientId: this.config.bot.clientId });
+      if (!this.isReady()) {
+        logger.info('Discord client is not READY yet. Waiting for the READY event before registering commands...');
+        await new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error('Timed out waiting 30 seconds for Discord READY before global command registration')), 30000);
+          this.once(Events.ClientReady, () => {
+            clearTimeout(timeout);
+            resolve();
+          });
+        });
+      }
+
+      const configuredClientId = String(this.config.bot.clientId || '').trim();
+      const connectedApplicationId = this.application?.id;
+      if (!configuredClientId) {
+        throw new Error('CLIENT_ID is missing. Set it to Pluto\'s Discord Application ID in Railway Variables.');
+      }
+      if (!connectedApplicationId) {
+        throw new Error('Discord client reached READY but did not expose its application ID.');
+      }
+      if (connectedApplicationId !== configuredClientId) {
+        throw new Error(`CLIENT_ID does not match the logged-in bot application (configured ${configuredClientId}, connected ${connectedApplicationId}).`);
+      }
+
+      logger.info(`Discord READY confirmed. Registering commands for application ${connectedApplicationId}...`);
+      await registerSlashCommands(this, { clientId: connectedApplicationId });
       logger.info(`Global slash command registration verified after ${Date.now() - startedAt}ms.`);
       return true;
     } catch (error) {
-      logger.error(`Global slash command registration failed after ${Date.now() - startedAt}ms: ${error.message}`);
+      logger.error(`Global slash command registration failed after ${Date.now() - startedAt}ms: ${error.stack || error.message}`);
       logger.error('Pluto will remain online, but global slash commands were NOT confirmed.');
       return false;
     }
