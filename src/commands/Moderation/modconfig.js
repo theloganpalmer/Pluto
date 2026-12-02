@@ -23,6 +23,8 @@ export default {
     .addSubcommand((sub) => sub.setName('manager-list').setDescription('Show configured manager roles.'))
     .addSubcommand((sub) => sub.setName('moderator-role').setDescription('Set or clear the primary moderator role.')
       .addRoleOption((o) => o.setName('role').setDescription('Moderator role. Leave empty to clear.').setRequired(false)))
+    .addSubcommand((sub) => sub.setName('dm-notices').setDescription('Enable or disable automatic moderation DMs.')
+      .addBooleanOption((o) => o.setName('enabled').setDescription('Whether Pluto should DM users about moderation actions.').setRequired(true)))
     .addSubcommand((sub) => sub.setName('settings').setDescription('View the current moderation configuration.')),
 
   category: 'Moderation',
@@ -58,6 +60,15 @@ export default {
       });
     }
 
+    if (sub === 'dm-notices') {
+      const enabled = interaction.options.getBoolean('enabled', true);
+      await updateGuildConfig(client, interaction.guild.id, { moderationDms: enabled });
+      return interaction.reply({
+        embeds: [successEmbed('Moderation DMs Updated', enabled ? 'Automatic moderation notices are enabled.' : 'Automatic moderation notices are disabled.')],
+        flags: MessageFlags.Ephemeral,
+      });
+    }
+
     if (sub === 'moderator-role') {
       const role = interaction.options.getRole('role');
       await updateGuildConfig(client, interaction.guild.id, { modRole: role?.id ?? null });
@@ -78,6 +89,7 @@ export default {
         description: [
           `**Moderator role:** ${modRole || 'Not set'}`,
           `**Manager roles:** ${managerRoles.length ? managerRoles.join(', ') : 'None configured'}`,
+          `**Automatic moderation DMs:** ${current.moderationDms === false ? 'Disabled' : 'Enabled'}`,
           `**Audit log channel:** ${auditChannel || 'Not set'}`,
           `**Logging:** ${current.logging?.enabled ? 'Enabled' : 'Disabled'}`,
         ].join('\n'),
