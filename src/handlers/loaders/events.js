@@ -11,6 +11,7 @@ const __dirname = dirname(__filename);
 // stays completely unloaded, even if its source file still exists.
 const ENABLED_EVENT_FILES = new Set([
     'interactionCreate.js',
+    'messageCreate.js',
     'ready.js',
     'guildCreate.js',
     'guildMemberUpdate.js',
