@@ -5,6 +5,8 @@ import { formatLogLine } from './logging/logEmbeds.js';
 import { logger } from './logger.js';
 import { getFromDb, setInDb } from './database.js';
 
+const caseIdQueues = new Map();
+
 const ACTION_TO_EVENT_TYPE = {
   'Member Banned': EVENT_TYPES.MODERATION_BAN,
   'Member Softbanned': EVENT_TYPES.MODERATION_BAN,
@@ -102,24 +104,27 @@ export async function logEvent({ client, guild, guildId, event }) {
 
 export async function generateCaseId(client, guildId) {
   const caseKey = `moderation_cases_${guildId}`;
+  const previous = caseIdQueues.get(guildId) || Promise.resolve();
+  let release;
+  const current = new Promise((resolve) => { release = resolve; });
+  const queued = previous.then(() => current);
+  caseIdQueues.set(guildId, queued);
 
+  await previous;
   try {
-    // Use the database's atomic increment when available so simultaneous
-    // moderation actions in one guild cannot receive the same case number.
-    if (typeof client?.db?.increment === 'function') {
-      return await client.db.increment(caseKey, 1);
-    }
-
+    // Serialize ID allocation within this bot process to prevent simultaneous
+    // actions from receiving the same case number.
     const currentCase = await getFromDb(caseKey, 0);
     const nextCase = Number(currentCase || 0) + 1;
     const saved = await setInDb(caseKey, nextCase);
-    if (!saved) {
-      throw new Error('Database rejected the next moderation case number');
-    }
+    if (!saved) throw new Error('Database rejected the next moderation case number');
     return nextCase;
   } catch (error) {
     logger.error(`Error generating case ID for guild ${guildId}:`, error);
     throw new Error('Could not generate a persistent moderation case ID', { cause: error });
+  } finally {
+    release();
+    if (caseIdQueues.get(guildId) === queued) caseIdQueues.delete(guildId);
   }
 }
 
@@ -132,7 +137,8 @@ export async function storeModerationCase({ guildId, caseId, caseData }) {
       caseId
     };
     
-    await setInDb(caseKey, caseDataWithTimestamp);
+    const caseSaved = await setInDb(caseKey, caseDataWithTimestamp);
+    if (!caseSaved) throw new Error('Database rejected moderation case record');
     
     const caseListKey = `moderation_cases_list_${guildId}`;
     const caseList = await getFromDb(caseListKey, []);
@@ -142,7 +148,8 @@ export async function storeModerationCase({ guildId, caseId, caseData }) {
       caseList.splice(0, caseList.length - 1000);
     }
     
-    await setInDb(caseListKey, caseList);
+    const listSaved = await setInDb(caseListKey, caseList);
+    if (!listSaved) throw new Error('Database rejected moderation case index');
     return true;
   } catch (error) {
     logger.error("Error storing moderation case:", error);
