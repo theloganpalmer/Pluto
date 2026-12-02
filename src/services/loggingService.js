@@ -394,7 +394,7 @@ export async function setLogChannel(client, guildId, destination, channelId) {
     const logging = {
       ...config.logging,
       enabled: Boolean(channelId),
-      channels: { ...(config.logging?.channels || {}), audit: channelId || null },
+      channels: { audit: channelId || null },
     };
 
     await updateGuildConfig(client, guildId, {
