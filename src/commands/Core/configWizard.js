@@ -69,7 +69,7 @@ function formatRoleMention(guild, roleId) {
 
 function getBotPresenceText() {
     const activity = botConfig.presence?.activities?.[0];
-    if (!activity?.name) {
+    if (activity?.type === 4 && activity.state) {\n        return `Custom status **${activity.state}**`;\n    }\n    if (!activity?.name) {
         return '`Not configured`';
     }
 
@@ -125,7 +125,7 @@ function buildDashboardEmbed(config, guild) {
             },
             {
                 name: '⚡ Command Access',
-                value: 'Use `/commands dashboard` to enable or disable commands and subcommands.',
+                value: 'Use `/modconfig` to manage moderator roles, manager roles, and moderation logging.',
                 inline: false,
             },
             {
