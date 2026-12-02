@@ -229,26 +229,27 @@ function prepareCommandsForRegistration(commands) {
     throw new Error(`Cannot register ${commands.length} global commands: Discord allows at most ${MAX_COMMANDS}. Disable or consolidate commands before registration.`);
 }
 
-async function registerGlobalCommands(client, clientId, commands, totalSubcommands) {
+async function registerGuildCommands(client, clientId, guildId, commands, totalSubcommands) {
     if (!clientId) throw new Error('CLIENT_ID is required for slash command registration');
+    if (!guildId) throw new Error('GUILD_ID is required for immediate guild slash command registration');
     if (!client.rest) throw new Error('Discord REST client is not available for slash command registration');
 
-    logger.info(`Preparing to register ${totalSubcommands + commands.length} commands globally`);
+    logger.info(`Preparing to register ${totalSubcommands + commands.length} commands in guild ${guildId}`);
     logger.info('Validating commands before registration...');
     validateCommands(commands);
     logger.info('Command validation passed');
 
     const commandsToRegister = prepareCommandsForRegistration(commands);
 
-    const registrationRoute = `/applications/${clientId}/commands`;
+    const registrationRoute = `/applications/${clientId}/guilds/${guildId}/commands`;
     const registrationStartedAt = Date.now();
-    logger.info(`Sending global command registration request for ${commandsToRegister.length} commands to Discord...`);
+    logger.info(`Sending guild command registration request for ${commandsToRegister.length} commands to Discord...`);
 
     let registeredCommands;
     try {
         registeredCommands = await client.rest.put(registrationRoute, { body: commandsToRegister });
     } catch (error) {
-        logger.error('Discord rejected or failed the global command registration request', {
+        logger.error('Discord rejected or failed the guild command registration request', {
             message: error?.message || String(error),
             name: error?.name || null,
             code: error?.code || null,
@@ -262,25 +263,25 @@ async function registerGlobalCommands(client, clientId, commands, totalSubcomman
     }
 
     const registeredCount = Array.isArray(registeredCommands) ? registeredCommands.length : null;
-    logger.info(`Discord completed the global command registration request in ${Date.now() - registrationStartedAt}ms; returned ${registeredCount ?? 'an unexpected response'} command objects`);
+    logger.info(`Discord completed the guild command registration request in ${Date.now() - registrationStartedAt}ms; returned ${registeredCount ?? 'an unexpected response'} command objects`);
 
     if (Array.isArray(registeredCommands)) {
         const returnedNames = registeredCommands.map(command => command.name).filter(Boolean);
-        logger.info(`Discord reports ${returnedNames.length} registered global commands: ${returnedNames.join(', ')}`);
+        logger.info(`Discord reports ${returnedNames.length} registered guild commands: ${returnedNames.join(', ')}`);
         if (returnedNames.length !== commandsToRegister.length) {
-            logger.warn(`Registration response count mismatch: sent ${commandsToRegister.length}, received ${returnedNames.length}`);
+            logger.warn(`Guild registration response count mismatch: sent ${commandsToRegister.length}, received ${returnedNames.length}`);
         }
     }
 
-    logger.info('Global command registration request completed. Global commands may take up to an hour to appear in all servers on first deploy');
+    logger.info('Guild command registration request completed. Guild commands should become available immediately in the target server.');
 }
 
 export async function registerCommands(client, options = {}) {
-    const { clientId = null } = options;
+    const { clientId = null, guildId = null } = options;
 
     try {
         const { commands, totalSubcommands } = collectCommandPayloads(client);
-        await registerGlobalCommands(client, clientId, commands, totalSubcommands);
+        await registerGuildCommands(client, clientId, guildId, commands, totalSubcommands);
     } catch (error) {
         logger.error('Error registering commands:', error);
         throw error;
