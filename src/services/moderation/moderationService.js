@@ -5,6 +5,7 @@ import { getColor } from '../../config/bot.js';
 import { logger } from '../../utils/logger.js';
 import { TitanBotError, ErrorTypes } from '../../utils/errorHandler.js';
 import { logModerationAction } from '../../utils/moderation.js';
+import { getGuildConfig } from '../config/guildConfig.js';
 
 function getTargetLabel(target) {
   return target.user?.tag ?? target.displayName ?? 'this user';
@@ -17,6 +18,8 @@ function getHighestRole(member) {
 export async function sendModerationNotice({ user, guild, moderator, action, reason, caseId, duration }) {
   if (!user || !guild || !moderator) return false;
   try {
+    const guildConfig = guild.client ? await getGuildConfig(guild.client, guild.id) : null;
+    if (guildConfig?.moderationDms === false) return false;
     const embed = new EmbedBuilder()
       .setColor(getColor('moderation'))
       .setTitle('Moderation Notice')
