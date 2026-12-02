@@ -7,8 +7,6 @@ import { createEmbed, successEmbed, infoEmbed } from '../../utils/embeds.js';
 import { getGuildConfig, updateGuildConfig } from '../../services/config/guildConfig.js';
 
 function canManageSettings(member, guild, config) {
-  const managerRoles = Array.isArray(config?.managerRoles) ? config.managerRoles : [];
-  const hasManagerRole = managerRoles.some((roleId) => member.roles?.cache?.has(roleId));
   return guild.ownerId === member.id || member.permissions.has(PermissionFlagsBits.Administrator)
     || member.permissions.has(PermissionFlagsBits.ManageGuild);
 }
