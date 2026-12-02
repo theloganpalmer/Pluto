@@ -130,6 +130,10 @@ function collectCommandPayloads(client) {
     const registeredNames = new Set();
 
     for (const command of client.commands.values()) {
+        if (command.supportServerOnly) {
+            logger.info(`Keeping support-server-only command out of global registration: ${command.data?.name || 'unknown'}`);
+            continue;
+        }
         if (!command.data || typeof command.data.toJSON !== 'function') {
             logger.warn(`Command missing data or toJSON method: ${command}`);
             continue;
@@ -275,6 +279,48 @@ async function registerGlobalCommands(client, clientId, commands, totalSubcomman
         logger.error(`Global slash command registration failed after ${Date.now() - registrationStartedAt}ms (HTTP ${status}, Discord code ${code}): ${apiMessage}`);
         throw error;
     }
+}
+
+export async function registerSupportServerCommands(client) {
+    const supportCommands = Array.from(client.commands.values())
+        .filter((command) => command.supportServerOnly && command.data?.toJSON)
+        .map((command) => command.data.toJSON());
+
+    if (supportCommands.length === 0) return true;
+
+    let supportGuildId = String(process.env.SUPPORT_GUILD_ID || '').trim();
+    if (!supportGuildId) {
+        try {
+            const invite = await client.fetchInvite('QnWNz2dKCE');
+            supportGuildId = invite?.guild?.id || '';
+        } catch (error) {
+            logger.warn(`Could not resolve Pluto support server from its configured invite: ${error.message}`);
+        }
+    }
+
+    if (!supportGuildId) {
+        logger.error('SUPPORT_GUILD_ID is not configured and the support invite could not be resolved. /botrestart was not registered.');
+        return false;
+    }
+
+    client.supportGuildId = supportGuildId;
+    const guild = client.guilds.cache.get(supportGuildId)
+        || await client.guilds.fetch(supportGuildId).catch(() => null);
+
+    if (!guild) {
+        logger.error(`Pluto is not a member of support server ${supportGuildId}. Support-only commands were not registered.`);
+        return false;
+    }
+
+    const existing = await guild.commands.fetch();
+    const supportNames = new Set(supportCommands.map((command) => command.name));
+    const preserved = Array.from(existing.values())
+        .filter((command) => !supportNames.has(command.name))
+        .map((command) => command.toJSON());
+    const registered = await guild.commands.set([...preserved, ...supportCommands]);
+
+    logger.info(`Registered ${supportCommands.length} support-server-only command(s) in ${guild.name}: ${supportCommands.map((command) => command.name).join(', ')}`);
+    return registered.size >= supportCommands.length;
 }
 
 export async function registerCommands(client, options = {}) {
