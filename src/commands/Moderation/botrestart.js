@@ -29,7 +29,7 @@ export default {
       logger.warn('Administrator requested an intentional Pluto restart from the support server.');
       try { client.destroy(); } catch {}
       // Railway's restart-on-failure policy starts a fresh bot process.
-      process.exit(1);
+      process.exit(0);
     }, 1200);
   },
 };
