@@ -28,6 +28,7 @@ const ACTION_TO_EVENT_TYPE = {
   'Log Filter Updated': EVENT_TYPES.MODERATION_CONFIG,
   'Case Created': EVENT_TYPES.MODERATION_CONFIG,
   'Case Updated': EVENT_TYPES.MODERATION_CONFIG,
+  'Case Reason Updated': EVENT_TYPES.MODERATION_CONFIG,
 };
 
 function buildModerationLogData(event) {
@@ -154,6 +155,39 @@ export async function storeModerationCase({ guildId, caseId, caseData }) {
   } catch (error) {
     logger.error("Error storing moderation case:", error);
     return false;
+  }
+}
+
+export async function updateModerationCaseReason(guildId, caseId, reason, moderatorId) {
+  try {
+    const caseKey = `moderation_case_${guildId}_${caseId}`;
+    const existing = await getFromDb(caseKey, null);
+    if (!existing) return { success: false, message: 'Case not found' };
+
+    const updated = {
+      ...existing,
+      reason,
+      updatedAt: new Date().toISOString(),
+      reasonUpdatedBy: moderatorId,
+    };
+    const caseSaved = await setInDb(caseKey, updated);
+    if (!caseSaved) throw new Error('Database rejected updated case record');
+
+    const listKey = `moderation_cases_list_${guildId}`;
+    const cases = await getFromDb(listKey, []);
+    if (Array.isArray(cases)) {
+      const index = cases.findIndex((entry) => Number(entry.caseId) === Number(caseId));
+      if (index !== -1) {
+        cases[index] = updated;
+        const listSaved = await setInDb(listKey, cases);
+        if (!listSaved) throw new Error('Database rejected updated case index');
+      }
+    }
+
+    return { success: true, previousReason: existing.reason || 'No reason provided', case: updated };
+  } catch (error) {
+    logger.error(`Error updating case #${caseId} in guild ${guildId}:`, error);
+    throw error;
   }
 }
 
