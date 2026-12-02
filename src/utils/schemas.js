@@ -62,6 +62,7 @@ export const GuildConfigSchema = z
     prefix: z.string().optional(),
     modRole: z.string().nullable().optional(),
     managerRoles: z.array(z.string()).default([]),
+    moderationDms: z.boolean().default(true),
     adminRole: z.string().nullable().optional(),
     logChannelId: z.string().nullable().optional(),
     welcomeChannel: z.string().nullable().optional(),
