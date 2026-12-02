@@ -1,5 +1,6 @@
 // warningService.js
 
+import { randomUUID } from 'node:crypto';
 import { db, getFromDb, setInDb, getWarningsKey, getWarningsPrefix } from '../../utils/database.js';
 import { logger } from '../../utils/logger.js';
 import { createError, ErrorTypes, wrapServiceClassMethods } from '../../utils/errorHandler.js';
@@ -14,7 +15,7 @@ class WarningService {
     timestamp = Date.now()
   }) {
     const key = getWarningsKey(guildId, userId);
-    const warnings = await getFromDb(key, []);
+    let warnings = await getFromDb(key, []);
 
     if (!Array.isArray(warnings)) {
       logger.warn(`Warnings for ${userId} in ${guildId} corrupted, resetting`);
@@ -27,8 +28,9 @@ class WarningService {
       );
     }
 
+    warnings = warnings.filter((entry) => entry && entry.status !== 'deleted');
     const warning = {
-      id: Date.now(),
+      id: randomUUID(),
       guildId,
       userId,
       moderatorId,
@@ -88,7 +90,7 @@ class WarningService {
   static async clearWarnings(guildId, userId) {
     const key = getWarningsKey(guildId, userId);
     const warnings = await getFromDb(key, []);
-    const count = warnings.length;
+    const count = warnings.filter((warning) => warning && warning.status !== 'deleted').length;
 
     const saved = await setInDb(key, []);
     if (!saved) throw createError('Warning clear failed', ErrorTypes.DATABASE, 'Could not clear warnings. Please try again.', { guildId, userId, service: 'warningService', operation: 'clearWarnings' });
