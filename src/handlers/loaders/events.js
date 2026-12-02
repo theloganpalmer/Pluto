@@ -12,6 +12,7 @@ const __dirname = dirname(__filename);
 const ENABLED_EVENT_FILES = new Set([
     'interactionCreate.js',
     'ready.js',
+    'guildCreate.js',
     'guildMemberUpdate.js',
     'messageDelete.js',
     'messageUpdate.js',
