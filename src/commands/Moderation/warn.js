@@ -109,7 +109,7 @@ export default {
             embeds: [
                 successEmbed(
                     `⚠️ **Warned** ${target.tag}`,
-                    `**Reason:** ${reason}\n**Total Warns:** ${totalCount}`,
+                    `**Reason:** ${reason}\n**Total Warns:** ${totalCount}\n**Case ID:** #${caseId}`,
                 ),
             ],
         });
