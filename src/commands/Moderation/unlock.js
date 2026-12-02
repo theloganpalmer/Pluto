@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, PermissionFlagsBits, PermissionsBitField, ChannelType } from 'discord.js';
 import { createEmbed, successEmbed, infoEmbed, warningEmbed } from '../../utils/embeds.js';
-import { logEvent } from '../../utils/moderation.js';
+import { logModerationAction } from '../../utils/moderation.js';
 import { logger } from '../../utils/logger.js';
 import { getColor } from '../../config/bot.js';
 
@@ -50,7 +50,7 @@ export default {
 },
             );
 
-            await logEvent({
+            const caseId = await logModerationAction({
                 client,
                 guild: interaction.guild,
                 event: {
@@ -68,7 +68,7 @@ export default {
                 embeds: [
                     successEmbed(
                         `🔓 **Channel Unlocked**`,
-                        `${channel} is now unlocked. You may speak now.`,
+                        `${channel} is now unlocked. You may speak now.\n**Case ID:** #${caseId}`,
                     ),
                 ],
             });
