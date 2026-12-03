@@ -41,7 +41,6 @@ jobs:
             --arg sha "$SHORT_SHA" \
             --arg url "$COMMIT_URL" \
             '{
-              username: "Pluto Updates",
               embeds: [{
                 title: $title,
                 description: ("A new update has been published for **Pluto**.\n\n**Update:** " + $message),
