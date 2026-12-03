@@ -19,6 +19,7 @@ import pkg from '../package.json' with { type: 'json' };
 import { EXPECTED_SCHEMA_VERSION, EXPECTED_SCHEMA_LABEL } from './config/database/schemaVersion.js';
 import { startPublicUpdateMonitor } from './services/publicUpdateMonitor.js';
 import { publishBotInfoAnnouncement } from './services/botInfoAnnouncement.js';
+import { publishCommandList } from './services/commandListAnnouncement.js';
 
 class TitanBot extends Client {
   constructor() {
@@ -262,6 +263,7 @@ class TitanBot extends Client {
   setupCronJobs() {
     startPublicUpdateMonitor(this, cron);
     publishBotInfoAnnouncement(this);
+    publishCommandList(this);
     if (config.features?.birthday) {
       cron.schedule('0 6 * * *', runSafeTask('birthday_check', () => checkBirthdays(this)));
     }
