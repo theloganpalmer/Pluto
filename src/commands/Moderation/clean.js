@@ -11,7 +11,7 @@ export default {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const cutoff = Date.now() - interaction.options.getInteger('minutes', true) * 60000;
     let before, scanned = 0, deleted = 0;
-    while (scanned < 1000) {
+    while (true) {
       const batch = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) });
       if (!batch.size) break;
       scanned += batch.size;
