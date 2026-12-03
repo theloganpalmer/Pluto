@@ -1,35 +1,16 @@
-import { SlashCommandBuilder, MessageFlags } from 'discord.js';
-import { createEmbed } from '../../utils/embeds.js';
-import { logger } from '../../utils/logger.js';
-
-import { InteractionHelper } from '../../utils/interactionHelper.js';
+import { SlashCommandBuilder, MessageFlags, EmbedBuilder } from 'discord.js';
 export default {
-    data: new SlashCommandBuilder()
-    .setName("avatar")
-    .setDescription("Display a user's avatar image")
-    .addUserOption((option) =>
-      option
-        .setName("target")
-        .setDescription(
-          "The user whose avatar you want to see (defaults to you)",
-        ),
-    ),
-
+  data: new SlashCommandBuilder().setName('avatar').setDescription('View a user or server avatar')
+    .addSubcommand(s=>s.setName('user').setDescription('View a user avatar').addUserOption(o=>o.setName('user').setDescription('User to view').setRequired(false)))
+    .addSubcommand(s=>s.setName('guild').setDescription('View this server icon')),
   async execute(interaction) {
-    const user = interaction.options.getUser("target") || interaction.user;
-    const avatarUrl = user.displayAvatarURL({ size: 2048, dynamic: true });
-
-    const embed = createEmbed({ 
-      title: `${user.username}'s Avatar`, 
-      description: `[Download Link](${avatarUrl})` 
-    })
-      .setImage(avatarUrl);
-
-    await InteractionHelper.safeReply(interaction, { embeds: [embed] });
-    logger.info(`Avatar command executed`, {
-      userId: interaction.user.id,
-      targetUserId: user.id,
-      guildId: interaction.guildId
-    });
-  }
+    if (interaction.options.getSubcommand() === 'guild') {
+      const url = interaction.guild.iconURL({ size: 2048 });
+      if (!url) return interaction.reply({ content: 'This server does not have an icon set.', flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [new EmbedBuilder().setColor(0xA78BFA).setTitle(`${interaction.guild.name} · Server Avatar`).setImage(url).setFooter({ text: 'Pluto ✦' })] });
+    }
+    const user = interaction.options.getUser('user') || interaction.user;
+    const url = user.displayAvatarURL({ size: 2048 });
+    return interaction.reply({ embeds: [new EmbedBuilder().setColor(0xA78BFA).setTitle(`${user.username} · Avatar`).setImage(url).setFooter({ text: 'Pluto ✦' })] });
+  },
 };

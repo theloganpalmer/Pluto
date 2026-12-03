@@ -19,6 +19,30 @@ export default {
     try {
       if (message.author.bot || !message.guild) return;
 
+      // AFK state is scoped to this guild and automatically clears when the member speaks.
+      try {
+        const afkKey = `guild:${message.guild.id}:afk_statuses`;
+        const afkStatuses = (await client.db.get(afkKey, {})) || {};
+        if (afkStatuses[message.author.id]) {
+          delete afkStatuses[message.author.id];
+          await client.db.set(afkKey, afkStatuses);
+          const currentName = message.member?.nickname || message.author.username;
+          const restoredName = currentName.replace(/^\\[?AFK\\]?\\s*[|•-]?\\s*/i, '').trim();
+          const botMember = message.guild.members.me;
+          if (message.member && botMember?.permissions.has('ManageNicknames') && message.member.roles.highest.position < botMember.roles.highest.position && restoredName !== currentName) {
+            await message.member.setNickname(restoredName || null, 'AFK cleared when member returned');
+          }
+          await message.reply({ content: `Welcome back, ${message.author}! Your AFK status has been removed.` }).catch(() => {});
+        }
+        const mentionedAfk = message.mentions.users.filter(user => afkStatuses[user.id]);
+        if (mentionedAfk.size) {
+          const notices = mentionedAfk.map(user => `**${user.username}** is AFK: ${afkStatuses[user.id].reason || 'AFK'}`);
+          await message.reply({ content: notices.join('\\n') }).catch(() => {});
+        }
+      } catch (afkError) {
+        logger.warn('Could not process Pluto AFK state:', afkError.message);
+      }
+
       logger.debug(`Message received from ${message.author.tag}: ${message.content}`);
 
       await handlePrefixCommand(message, client);

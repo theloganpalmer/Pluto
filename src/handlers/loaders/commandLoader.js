@@ -12,9 +12,18 @@ const COMMAND_COUNT_WARN_THRESHOLD = 90;
 
 // Pluto's active surface is intentionally limited to these moderation, Audit, and staff-DM commands.
 const ALLOWED_COMMAND_NAMES = new Set([
-    'ban', 'botrestart', 'cases', 'dm', 'kick', 'lock', 'logging', 'massban', 'masskick',
-    'modconfig', 'prefix', 'purge', 'say', 'slowmode', 'softban', 'timeout', 'unban',
-    'unlock', 'untimeout', 'usernotes', 'warn', 'warnings',
+    'addrole', 'afk', 'avatar', 'ban', 'botrestart', 'cases', 'christmas', 'clean',
+    'dadjoke', 'deleterole', 'dm', 'dog', 'flip', 'ignorerole', 'joinrole', 'kick',
+    'lock', 'logging', 'massban', 'masskick', 'modconfig', 'modlogs', 'nickname',
+    'ping', 'poll', 'prefix', 'purge', 'removerole', 'role', 'roll', 'say',
+    'serverinfo', 'slowmode', 'softban', 'timeout', 'unban', 'unlock', 'untimeout',
+    'uptime', 'usernotes', 'warn', 'warnings', 'whois',
+]);
+
+// These exact legacy utility commands are approved for Pluto. Their source folders
+// remain disabled globally, and no other Utility/Fun/Tools/Core commands are loaded.
+const PLUTO_EXTRA_COMMAND_NAMES = new Set([
+    'avatar', 'flip', 'ping', 'roll', 'serverinfo', 'uptime',
 ]);
 
 function getSubcommandInfo(commandData) {
@@ -78,12 +87,13 @@ export async function loadCommands(client) {
             }
             const commandDir = path.dirname(filePath);
             const category = path.basename(commandDir);
+            const isApprovedPlutoExtra = PLUTO_EXTRA_COMMAND_NAMES.has(commandName.toLowerCase());
 
-            if (!isCommandCategoryEnabled(category)) {
+            if (!isCommandCategoryEnabled(category) && !isApprovedPlutoExtra) {
                 logger.debug(`Skipping disabled command category: ${category} (${commandName})`);
                 continue;
             }
-            
+
             const commandModule = await import(`file://${filePath}`);
             const command = commandModule.default || commandModule;
             
@@ -92,7 +102,7 @@ export async function loadCommands(client) {
                 continue;
             }
             
-            command.category = category;
+            command.category = isApprovedPlutoExtra ? 'Moderation' : category;
             command.filePath = normalizedPath;
             
             const primaryCommandName = command.data.name;
@@ -104,7 +114,7 @@ export async function loadCommands(client) {
             
             const subcommands = getSubcommandInfo(command.data.toJSON());
             
-            logger.info(`Loaded command: ${primaryCommandName} from ${normalizedPath} (category: ${category})`);
+            logger.info(`Loaded command: ${primaryCommandName} from ${normalizedPath} (category: ${command.category})`);
             
             if (subcommands.length > 0) {
                 logger.info(`  - Subcommands: ${subcommands.join(', ')}`);
