@@ -20,6 +20,7 @@ import { EXPECTED_SCHEMA_VERSION, EXPECTED_SCHEMA_LABEL } from './config/databas
 import { startPublicUpdateMonitor } from './services/publicUpdateMonitor.js';
 import { publishBotInfoAnnouncement } from './services/botInfoAnnouncement.js';
 import { publishCommandList } from './services/commandListAnnouncement.js';
+import { publishServerRules } from './services/serverRulesAnnouncement.js';
 
 class TitanBot extends Client {
   constructor() {
@@ -264,6 +265,7 @@ class TitanBot extends Client {
     startPublicUpdateMonitor(this, cron);
     publishBotInfoAnnouncement(this);
     publishCommandList(this);
+    publishServerRules(this);
     if (config.features?.birthday) {
       cron.schedule('0 6 * * *', runSafeTask('birthday_check', () => checkBirthdays(this)));
     }
