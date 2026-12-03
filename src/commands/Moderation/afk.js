@@ -17,13 +17,23 @@ export default {
       const oldName = member.nickname || member.user.username;
       const cleanName = oldName.replace(/^\[?AFK\]?\s*[|•-]?\s*/i, '').trim();
       const newName = `AFK | ${cleanName}`.slice(0, 32);
-      if (!guild.members.me?.permissions.has(PermissionFlagsBits.ManageNicknames) || member.roles.highest.position >= guild.members.me.roles.highest.position) return interaction.editReply({ content: 'Pluto cannot update your nickname. Check its Manage Nicknames permission and role hierarchy.', flags: MessageFlags.Ephemeral });
-      await member.setNickname(newName, 'AFK enabled through Pluto');
+      const isServerOwner = guild.ownerId === member.id;
+      const canChangeNickname = !isServerOwner
+        && guild.members.me?.permissions.has(PermissionFlagsBits.ManageNicknames)
+        && member.roles.highest.position < guild.members.me.roles.highest.position;
+      if (canChangeNickname && !/^AFK\s*[|•-]/i.test(oldName)) {
+        await member.setNickname(newName, 'AFK enabled through Pluto');
+      }
       data[member.id] = { reason, originalNickname: member.nickname, createdAt: Date.now() };
       await client.db.set(keyFor(guild.id), data);
-      return interaction.editReply({ embeds: [new EmbedBuilder().setColor(0xA78BFA).setTitle('AFK Enabled').setDescription(`Your nickname is now **${newName}**.\nReason: ${reason}`).setFooter({ text: 'Pluto ✦' })], flags: MessageFlags.Ephemeral });
+      const nicknameNote = isServerOwner
+        ? 'Discord does not allow bots to change the server owner’s nickname, so your AFK status is saved without changing your nickname.'
+        : canChangeNickname
+          ? `Your nickname is now **${newName}**.`
+          : 'Your AFK status is saved, but Pluto cannot change your nickname. Check Manage Nicknames and role hierarchy.';
+      return interaction.editReply({ embeds: [new EmbedBuilder().setColor(0xA78BFA).setTitle('AFK Enabled').setDescription(`${nicknameNote}\nReason: ${reason}`).setFooter({ text: 'Pluto ✦' })], flags: MessageFlags.Ephemeral });
     }
-    if (guild.members.me?.permissions.has(PermissionFlagsBits.ManageNicknames) && member.roles.highest.position < guild.members.me.roles.highest.position) {
+    if (guild.ownerId !== member.id && guild.members.me?.permissions.has(PermissionFlagsBits.ManageNicknames) && member.roles.highest.position < guild.members.me.roles.highest.position) {
       const current = member.nickname || member.user.username;
       const restored = current.replace(/^\[?AFK\]?\s*[|•-]?\s*/i, '').trim();
       if (restored !== current) await member.setNickname(restored || null, 'AFK removed through Pluto');
