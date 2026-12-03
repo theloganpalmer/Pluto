@@ -6,6 +6,7 @@ import {
   AttachmentBuilder,
   ChannelType,
   PermissionFlagsBits,
+  StringSelectMenuBuilder,
 } from 'discord.js';
 import { logger } from '../utils/logger.js';
 
@@ -30,13 +31,14 @@ async function withGuildLock(guildId, task) {
   const previous = locks.get(guildId) || Promise.resolve();
   let release;
   const current = new Promise(resolve => { release = resolve; });
-  locks.set(guildId, previous.then(() => current));
+  const queued = previous.then(() => current);
+  locks.set(guildId, queued);
   await previous;
   try {
     return await task();
   } finally {
     release();
-    if (locks.get(guildId) === current) locks.delete(guildId);
+    if (locks.get(guildId) === queued) locks.delete(guildId);
   }
 }
 
@@ -80,19 +82,18 @@ export function buildTicketControls(status = 'open') {
 }
 
 export function buildCategoryMenu() {
-  return new ActionRowBuilder().addComponents({
-    type: 3,
-    custom_id: 'ticketCategory',
-    placeholder: 'Choose a ticket category',
-    min_values: 1,
-    max_values: 1,
-    options: [
-      { label: 'General Support', value: 'general', description: 'Questions and general assistance', emoji: { name: '💬' } },
-      { label: 'Bug Report', value: 'bug', description: 'Report a problem with Pluto', emoji: { name: '🐛' } },
-      { label: 'Feature Request', value: 'feature', description: 'Suggest an improvement', emoji: { name: '💡' } },
-      { label: 'Other', value: 'other', description: 'Anything that does not fit above', emoji: { name: '📌' } },
-    ],
-  });
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('ticketCategory')
+    .setPlaceholder('Choose a ticket category')
+    .setMinValues(1)
+    .setMaxValues(1)
+    .addOptions(
+      { label: 'General Support', value: 'general', description: 'Questions and general assistance', emoji: '💬' },
+      { label: 'Bug Report', value: 'bug', description: 'Report a problem with Pluto', emoji: '🐛' },
+      { label: 'Feature Request', value: 'feature', description: 'Suggest an improvement', emoji: '💡' },
+      { label: 'Other', value: 'other', description: 'Anything that does not fit above', emoji: '📌' },
+    );
+  return new ActionRowBuilder().addComponents(menu);
 }
 
 function isSupportGuild(client, guildId) {
@@ -246,12 +247,11 @@ export async function handleTicketButton(interaction, client, action) {
   if (!interaction.guild || !isSupportGuild(client, interaction.guild.id)) {
     return interaction.reply({ content: 'Ticket controls are only available in Pluto’s official support server.', ephemeral: true });
   }
+  if (action === 'open') return openTicketCategory(interaction, client);
   const { state, ticket } = await getTicketForChannel(client, interaction);
   if (!ticket) return interaction.reply({ content: 'This ticket record could not be found.', ephemeral: true });
   const staff = isStaff(interaction.member, state.config);
   const isOwner = ticket.userId === interaction.user.id;
-
-  if (action === 'open') return openTicketCategory(interaction, client);
   if (action === 'claim') {
     if (!staff) return interaction.reply({ content: 'Only authorized support staff can claim tickets.', ephemeral: true });
     if (ticket.status !== 'open') return interaction.reply({ content: 'This ticket is not open.', ephemeral: true });
