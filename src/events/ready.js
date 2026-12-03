@@ -37,19 +37,17 @@ async function countSourceLines(directory) {
 
 async function updateCodeLinePresence(client) {
   const root = process.cwd();
-  const [srcLines, scriptLines, entryLines] = await Promise.all([
+  const [srcLines, scriptLines] = await Promise.all([
     countSourceLines(path.join(root, "src")),
     countSourceLines(path.join(root, "scripts")),
-    countSourceLines(root).then(async total => {
-      // Count only the root entry point here. src/ and scripts/ are counted separately.
-      try {
-        const source = await readFile(path.join(root, "index.js"), "utf8");
-        return source.split(/\\r?\\n/).filter(line => line.trim().length > 0).length;
-      } catch {
-        return 0;
-      }
-    }),
   ]);
+  let entryLines = 0;
+  try {
+    const source = await readFile(path.join(root, "index.js"), "utf8");
+    entryLines = source.split(/\\r?\\n/).filter(line => line.trim().length > 0).length;
+  } catch {
+    // The root entry point is optional for the count.
+  }
   const lineCount = srcLines + scriptLines + entryLines;
   client.user.setPresence({
     ...config.bot.presence,
