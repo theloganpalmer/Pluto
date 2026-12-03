@@ -9,7 +9,7 @@ const expected = [
   'addrole','afk','avatar','ban','botrestart','cases','christmas','clean','dadjoke',
   'deleterole','dm','dog','flip','ignorerole','joinrole','kick','lock','logging',
   'massban','masskick','modconfig','modlogs','nickname','ping','poll','prefix','purge',
-  'removerole','role','roll','say','serverinfo','slowmode','softban','timeout','unban',
+  'removerole','review','role','roll','say','serverinfo','slowmode','softban','timeout','unban',
   'unlock','untimeout','uptime','usernotes','warn','warnings','whois',
 ].sort();
 const loaded = [...client.commands.keys()].sort();
