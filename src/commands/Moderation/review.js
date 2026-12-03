@@ -73,12 +73,12 @@ export default {
       .addFields(
         {
           name: '🏠 Server',
-          value: `**${interaction.guild.name}**\\n` + `ID: \`${interaction.guild.id}\``,
+          value: `**${interaction.guild.name}**\n` + `ID: \`${interaction.guild.id}\``,
           inline: true,
         },
         {
           name: '✍️ Reviewed by',
-          value: `${interaction.user}\\n${interaction.user.tag}`,
+          value: `${interaction.user}\n${interaction.user.tag}`,
           inline: true,
         },
         {
