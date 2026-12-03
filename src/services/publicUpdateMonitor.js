@@ -7,9 +7,9 @@ const CHANNEL_ID = "1578136070191710350";
 const STATE_KEY = "pluto:public-update-log:last-announced-commit";
 const POLL_INTERVAL = "*/5 * * * *";
 
-async function getLatestCommit() {
+async function getRecentCommits() {
   const response = await fetch(
-    `https://api.github.com/repos/${REPOSITORY}/commits?sha=${BRANCH}&per_page=1`,
+    `https://api.github.com/repos/${REPOSITORY}/commits?sha=${BRANCH}&per_page=100`,
     {
       headers: {
         Accept: "application/vnd.github+json",
@@ -48,7 +48,8 @@ export async function checkForPublicUpdate(client) {
       return;
     }
 
-    const latest = await getLatestCommit();
+    const commits = await getRecentCommits();
+    const latest = commits[0];
     const lastAnnounced = await client.db.get(STATE_KEY, null);
 
     // Establish a baseline on first startup instead of announcing an old commit.
@@ -59,6 +60,13 @@ export async function checkForPublicUpdate(client) {
     }
 
     if (lastAnnounced === latest.sha) return;
+
+    const unseenCommits = [];
+    for (const commit of commits) {
+      if (commit.sha === lastAnnounced) break;
+      unseenCommits.push(commit);
+    }
+    unseenCommits.reverse();
 
     const channel = await client.channels.fetch(CHANNEL_ID);
     if (!channel?.isTextBased() || typeof channel.send !== "function") {
