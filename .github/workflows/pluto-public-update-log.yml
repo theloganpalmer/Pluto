@@ -48,7 +48,7 @@ jobs:
                 color: 10983162,
                 fields: [
                   {name: "Repository", value: $repo, inline: true},
-                  {name: "Commit", value: ("\x60" + $sha + "\x60"), inline: true},
+                  {name: "Commit", value: $sha, inline: true},
                   {name: "Published by", value: $author, inline: true}
                 ],
                 url: $url,
