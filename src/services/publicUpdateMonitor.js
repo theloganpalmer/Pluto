@@ -20,20 +20,38 @@ async function getRecentCommits() {
     },
   );
 
-  if (!response.ok) throw new Error(`GitHub API returned HTTP ${response.status}`);
+  if (!response.ok) throw new Error(`Update source returned HTTP ${response.status}`);
 
   const commits = await response.json();
   if (!Array.isArray(commits) || !commits[0]?.sha) {
-    throw new Error("GitHub did not return a valid commit list.");
+    throw new Error("The update source did not return a valid update list.");
   }
 
   return commits.map((commit) => ({
     sha: commit.sha,
-    url: commit.html_url,
-    message: String(commit.commit?.message || "Pluto has received an update.").split("\n")[0].slice(0, 900),
-    author: String(commit.commit?.author?.name || commit.author?.login || "Pluto Development").slice(0, 100),
+    message: String(commit.commit?.message || "").split("\n")[0].toLowerCase(),
     publishedAt: commit.commit?.author?.date || new Date().toISOString(),
   }));
+}
+
+function describeUpdates(commits) {
+  const categories = new Set();
+
+  for (const commit of commits) {
+    const message = commit.message;
+
+    if (/\b(fix|bug|repair|resolve|patch|hotfix)\b/.test(message)) categories.add("Bug fixes and stability improvements");
+    if (/\b(command|slash|prefix|afk|moderation|role|review|poll)\b/.test(message)) categories.add("New commands and command improvements");
+    if (/\b(add|feat|feature|introduc|implement|create)\b/.test(message)) categories.add("New features and functionality");
+    if (/\b(perf|performance|optim|speed)\b/.test(message)) categories.add("Performance improvements");
+    if (/\b(security|permission|privacy)\b/.test(message)) categories.add("Security and permission improvements");
+    if (/\b(style|design|embed|appearance|visual|branding)\b/.test(message)) categories.add("Visual and presentation updates");
+    if (/\b(refactor|cleanup|clean up|maintenance|update|upgrade|dependenc)\b/.test(message)) categories.add("General improvements and maintenance");
+  }
+
+  if (categories.size === 0) categories.add("General improvements and maintenance");
+
+  return [...categories].map((category) => `• ${category}`).join("\n");
 }
 
 export async function checkForPublicUpdate(client) {
@@ -47,10 +65,10 @@ export async function checkForPublicUpdate(client) {
     const latest = commits[0];
     const lastAnnounced = await client.db.get(STATE_KEY, null);
 
-    // Establish a baseline on first startup instead of announcing old commits.
+    // Establish a baseline on first startup instead of announcing old updates.
     if (!lastAnnounced) {
       await client.db.set(STATE_KEY, latest.sha);
-      logger.info(`Public update monitor initialized at commit ${latest.sha.slice(0, 7)}.`);
+      logger.info("Public update log initialized.");
       return;
     }
 
@@ -64,7 +82,7 @@ export async function checkForPublicUpdate(client) {
     unseenCommits.reverse();
 
     if (unseenCommits.length === 0) {
-      logger.warn("Public update monitor could not find the last announced commit in the latest 100 GitHub commits; leaving its cursor unchanged.");
+      logger.warn("Public update log could not locate its previous update marker; leaving it unchanged.");
       return;
     }
 
@@ -82,33 +100,32 @@ export async function checkForPublicUpdate(client) {
       throw new Error("Pluto lacks View Channel, Send Messages, or Embed Links permission in the update-log channel.");
     }
 
-    for (const commit of unseenCommits) {
-      const embed = new EmbedBuilder()
-        .setColor(0xA78BFA)
-        .setTitle("💜 Pluto Update Released")
-        .setDescription(`A new update has been published for **Pluto**.\n\n**Update:** ${commit.message}`)
-        .addFields(
-          { name: "Repository", value: REPOSITORY, inline: true },
-          { name: "Commit", value: `[${commit.sha.slice(0, 7)}](${commit.url})`, inline: true },
-          { name: "Published by", value: commit.author, inline: true },
-        )
-        .setURL(commit.url)
-        .setFooter({ text: "Pluto ✦ Official Update Log" })
-        .setTimestamp(new Date(commit.publishedAt));
+    const updateDescription = describeUpdates(unseenCommits);
+    const publishedAt = latest.publishedAt;
 
-      await channel.send({ embeds: [embed] });
-      await client.db.set(STATE_KEY, commit.sha);
-      logger.info(`Published GitHub update ${commit.sha.slice(0, 7)} to channel ${CHANNEL_ID}.`);
-    }
+    const embed = new EmbedBuilder()
+      .setColor(0xA78BFA)
+      .setTitle("💜 Pluto Update")
+      .setDescription("Pluto has been updated with the following changes:")
+      .addFields(
+        { name: "What's New", value: updateDescription, inline: false },
+        { name: "Updated", value: `<t:${Math.floor(new Date(publishedAt).getTime() / 1000)}:F>`, inline: false },
+      )
+      .setFooter({ text: "Pluto ✦ Official Updates" })
+      .setTimestamp(new Date(publishedAt));
+
+    await channel.send({ embeds: [embed] });
+    await client.db.set(STATE_KEY, latest.sha);
+    logger.info(`Published a Pluto update announcement covering ${unseenCommits.length} update(s).`);
   } catch (error) {
-    logger.error("Public GitHub update announcement failed:", error);
+    logger.error("Public update announcement failed:", error);
   } finally {
     client._plutoUpdateCheckRunning = false;
   }
 }
 
 export function startPublicUpdateMonitor(client, cron) {
-  // Check once at startup, then poll GitHub every five minutes.
+  // Check once at startup, then poll for new updates every five minutes.
   checkForPublicUpdate(client);
   cron.schedule(POLL_INTERVAL, () => checkForPublicUpdate(client));
 }
