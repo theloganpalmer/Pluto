@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, EmbedBuilder, MessageFlags, PermissionFlagsBits } from 'discord.js';
+import { SlashCommandBuilder, EmbedBuilder, MessageFlags } from 'discord.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 
 const REVIEW_CHANNEL_ID = '1578136974450106378';
@@ -69,7 +69,7 @@ export default {
     const reviewEmbed = new EmbedBuilder()
       .setColor(EMBED_COLOR)
       .setTitle('💜 New Pluto Review')
-      .setThumbnail(interaction.guild.iconURL({ size: 256 }))
+      .setThumbnail(interaction.guild.iconURL({ size: 256 }) || client.user.displayAvatarURL({ size: 256 }))
       .addFields(
         {
           name: '🏠 Server',
