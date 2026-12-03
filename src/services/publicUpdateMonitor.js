@@ -20,23 +20,20 @@ async function getRecentCommits() {
     },
   );
 
-  if (!response.ok) {
-    throw new Error(`GitHub API returned HTTP ${response.status}`);
-  }
+  if (!response.ok) throw new Error(`GitHub API returned HTTP ${response.status}`);
 
   const commits = await response.json();
-  const latest = commits?.[0];
-  if (!latest?.sha || !latest?.html_url) {
-    throw new Error("GitHub did not return a valid latest commit.");
+  if (!Array.isArray(commits) || !commits[0]?.sha) {
+    throw new Error("GitHub did not return a valid commit list.");
   }
 
-  return {
-    sha: latest.sha,
-    url: latest.html_url,
-    message: String(latest.commit?.message || "Pluto has received an update.").split("\n")[0].slice(0, 900),
-    author: String(latest.commit?.author?.name || latest.author?.login || "Pluto Development").slice(0, 100),
-    publishedAt: latest.commit?.author?.date || new Date().toISOString(),
-  };
+  return commits.map((commit) => ({
+    sha: commit.sha,
+    url: commit.html_url,
+    message: String(commit.commit?.message || "Pluto has received an update.").split("\n")[0].slice(0, 900),
+    author: String(commit.commit?.author?.name || commit.author?.login || "Pluto Development").slice(0, 100),
+    publishedAt: commit.commit?.author?.date || new Date().toISOString(),
+  }));
 }
 
 export async function checkForPublicUpdate(client) {
@@ -44,15 +41,13 @@ export async function checkForPublicUpdate(client) {
   client._plutoUpdateCheckRunning = true;
 
   try {
-    if (!client.isReady() || !client.db || typeof client.db.get !== "function" || typeof client.db.set !== "function") {
-      return;
-    }
+    if (!client.isReady() || !client.db || typeof client.db.get !== "function" || typeof client.db.set !== "function") return;
 
     const commits = await getRecentCommits();
     const latest = commits[0];
     const lastAnnounced = await client.db.get(STATE_KEY, null);
 
-    // Establish a baseline on first startup instead of announcing an old commit.
+    // Establish a baseline on first startup instead of announcing old commits.
     if (!lastAnnounced) {
       await client.db.set(STATE_KEY, latest.sha);
       logger.info(`Public update monitor initialized at commit ${latest.sha.slice(0, 7)}.`);
@@ -68,6 +63,11 @@ export async function checkForPublicUpdate(client) {
     }
     unseenCommits.reverse();
 
+    if (unseenCommits.length === 0) {
+      logger.warn("Public update monitor could not find the last announced commit in the latest 100 GitHub commits; leaving its cursor unchanged.");
+      return;
+    }
+
     const channel = await client.channels.fetch(CHANNEL_ID);
     if (!channel?.isTextBased() || typeof channel.send !== "function") {
       throw new Error(`Update-log channel ${CHANNEL_ID} is missing or cannot receive messages.`);
@@ -82,22 +82,24 @@ export async function checkForPublicUpdate(client) {
       throw new Error("Pluto lacks View Channel, Send Messages, or Embed Links permission in the update-log channel.");
     }
 
-    const embed = new EmbedBuilder()
-      .setColor(0xA78BFA)
-      .setTitle("💜 Pluto Update Released")
-      .setDescription(`A new update has been published for **Pluto**.\n\n**Update:** ${latest.message}`)
-      .addFields(
-        { name: "Repository", value: REPOSITORY, inline: true },
-        { name: "Commit", value: `[${latest.sha.slice(0, 7)}](${latest.url})`, inline: true },
-        { name: "Published by", value: latest.author, inline: true },
-      )
-      .setURL(latest.url)
-      .setFooter({ text: "Pluto ✦ Official Update Log" })
-      .setTimestamp(new Date(latest.publishedAt));
+    for (const commit of unseenCommits) {
+      const embed = new EmbedBuilder()
+        .setColor(0xA78BFA)
+        .setTitle("💜 Pluto Update Released")
+        .setDescription(`A new update has been published for **Pluto**.\n\n**Update:** ${commit.message}`)
+        .addFields(
+          { name: "Repository", value: REPOSITORY, inline: true },
+          { name: "Commit", value: `[${commit.sha.slice(0, 7)}](${commit.url})`, inline: true },
+          { name: "Published by", value: commit.author, inline: true },
+        )
+        .setURL(commit.url)
+        .setFooter({ text: "Pluto ✦ Official Update Log" })
+        .setTimestamp(new Date(commit.publishedAt));
 
-    await channel.send({ embeds: [embed] });
-    await client.db.set(STATE_KEY, latest.sha);
-    logger.info(`Published GitHub update ${latest.sha.slice(0, 7)} to channel ${CHANNEL_ID}.`);
+      await channel.send({ embeds: [embed] });
+      await client.db.set(STATE_KEY, commit.sha);
+      logger.info(`Published GitHub update ${commit.sha.slice(0, 7)} to channel ${CHANNEL_ID}.`);
+    }
   } catch (error) {
     logger.error("Public GitHub update announcement failed:", error);
   } finally {
