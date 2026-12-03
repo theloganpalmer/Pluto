@@ -2,7 +2,7 @@ import { EmbedBuilder, PermissionFlagsBits } from "discord.js";
 import { logger } from "../utils/logger.js";
 
 const CHANNEL_ID = "1578136343018606682";
-const STATE_KEY = "pluto:command-list:announcement:v1";
+const STATE_KEY = "pluto:command-list:announcement:v2";
 const COLOR = 0xA78BFA;
 
 function getSubcommands(command) {
@@ -113,6 +113,30 @@ export async function publishCommandList(client) {
           inline: false,
         }));
       }
+    }
+
+    if (supportCommands.some((command) => command.data.name === "ticket")) {
+      embeds.push(
+        new EmbedBuilder()
+          .setColor(COLOR)
+          .setTitle("🎟️ Pluto | Ticket Commands & Controls")
+          .setDescription(
+            "**Setup**\n" +
+            "`/ticket setup` lets support-server administrators publish and configure the private ticket panel. " +
+            "Choose the panel channel, staff role, transcript/log channel, and optionally a ticket category.\n\n" +
+            "**Ticket panel controls**\n" +
+            "• **Open Ticket:** Members start a private support ticket and choose a category.\n" +
+            "• **Claim:** Staff members claim a ticket they are handling.\n" +
+            "• **Close:** The ticket owner or staff can close an open ticket.\n" +
+            "• **Reopen:** Staff can reopen a closed ticket.\n" +
+            "• **Delete:** Staff can delete a closed ticket.\n\n" +
+            "**Categories**\n" +
+            "General Support, Bug Report, Feature Request, and Other.\n\n" +
+            "**Transcripts**\n" +
+            "When a ticket is closed, Pluto creates a transcript and sends it with the closure log to the configured staff log channel."
+          )
+          .setFooter({ text: "Pluto ✦ Official Commands" })
+      );
     }
 
     for (let index = 0; index < embeds.length; index += 10) {
