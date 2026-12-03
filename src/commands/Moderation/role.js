@@ -5,7 +5,7 @@ export default {
     .addSubcommand(s => s.setName('user').setDescription('Give a role to one member')
       .addUserOption(o => o.setName('user').setDescription('Member').setRequired(true))
       .addRoleOption(o => o.setName('role').setDescription('Role to give').setRequired(true)))
-    .addSubcommand(s => s.setName('all').setDescription('Give a role to every human member in this server')
+    .addSubcommand(s => s.setName('all').setDescription('Give a role to every member in this server')
       .addRoleOption(o => o.setName('role').setDescription('Role to give').setRequired(true))),
   category: 'Moderation',
   async execute(interaction) {
@@ -25,7 +25,7 @@ export default {
     }
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const members = await guild.members.fetch();
-    const targets = members.filter(m => !m.user.bot && !m.roles.cache.has(role.id) && m.id !== guild.ownerId && m.roles.highest.position < me.roles.highest.position);
+    const targets = members.filter(m => !m.roles.cache.has(role.id) && m.id !== guild.ownerId && m.roles.highest.position < me.roles.highest.position);
     let assigned = 0, failed = 0;
     const list = Array.from(targets.values());
     for (let i = 0; i < list.length; i += 10) {
@@ -33,6 +33,6 @@ export default {
       assigned += results.filter(r => r.status === 'fulfilled').length;
       failed += results.filter(r => r.status === 'rejected').length;
     }
-    return interaction.editReply({ embeds: [new EmbedBuilder().setColor(0xA78BFA).setTitle('Bulk Role Assignment Complete').setDescription(`Role: ${role}\nAssigned: **${assigned}**\nSkipped or failed: **${failed}**\n\nBots, members above Pluto, the server owner, and members who already had the role were skipped.`).setFooter({ text: 'Pluto ✦' })] });
+    return interaction.editReply({ embeds: [new EmbedBuilder().setColor(0xA78BFA).setTitle('Bulk Role Assignment Complete').setDescription(`Role: ${role}\nAssigned: **${assigned}**\nSkipped or failed: **${failed}**\n\nMembers above Pluto, the server owner, and members who already had the role were skipped.`).setFooter({ text: 'Pluto ✦' })] });
   },
 };
