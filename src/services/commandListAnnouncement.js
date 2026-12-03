@@ -25,7 +25,7 @@ function buildCommandLines(commands) {
       const name = command.data.name;
       const description = command.data.description || "No description provided.";
       const subcommands = getSubcommands(command);
-      const suffix = subcommands.length ? `\\n↳ ${subcommands.map((item) => `\`/${name} ${item}\``).join(", ")}` : "";
+      const suffix = subcommands.length ? `\n↳ ${subcommands.map((item) => `\`/${name} ${item}\``).join(", ")}` : "";
       return `**/${name}** | ${description}${suffix}`;
     });
 }
@@ -38,7 +38,7 @@ function splitLines(lines, limit = 1000) {
       chunks.push(current);
       current = "";
     }
-    current += (current ? "\\n" : "") + line;
+    current += (current ? "\n" : "") + line;
   }
   if (current) chunks.push(current);
   return chunks;
