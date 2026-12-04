@@ -30,7 +30,7 @@ if (!db.isAvailable()) {
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use((req, res, next) => {
-  if (!req.secure) return res.redirect(308, 'https://' + req.headers.host + req.originalUrl);
+  if (req.path !== '/health' && !req.secure) return res.redirect(308, 'https://' + req.headers.host + req.originalUrl);
   res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   next();
 });
