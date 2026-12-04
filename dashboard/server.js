@@ -198,5 +198,5 @@ app.get('/api/guilds/:guildId/channels', requireSession, authorizeGuild, async (
   } catch { res.status(502).json({ error: 'Could not load Discord channels.' }); }
 });
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
-app.get('*', (_req, res) => res.sendFile(path.join(root, 'public', 'index.html')));
+app.get(/.*/, (_req, res) => res.sendFile(path.join(root, 'public', 'index.html')));
 app.listen(PORT, '0.0.0.0', () => console.log('Pluto Dashboard listening on port ' + PORT));
