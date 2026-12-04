@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const state = { guilds: [], guildId: null, data: null, commands: [], page: 'overview', channels: [] };
+const state = { guilds: [], guildId: null, data: null, commands: [], page: 'overview', channels: [], roles: [], joinRoles: [] };
 const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date = value => { const d = new Date(value); return value && !isNaN(d) ? d.toLocaleString() : 'Unknown'; };
 async function api(url, options) {
@@ -11,52 +11,79 @@ async function api(url, options) {
 }
 function showLogin(){ $('#login').classList.remove('hidden'); $('#app').classList.add('hidden'); }
 function showApp(){ $('#login').classList.add('hidden'); $('#app').classList.remove('hidden'); }
-function toast(message){ const n=$('#notice'); n.textContent=message; n.classList.remove('hidden'); setTimeout(()=>n.classList.add('hidden'),4000); }
+function toast(message){ const n=$('#notice'); n.textContent=message; n.classList.remove('hidden'); window.clearTimeout(toast.timer); toast.timer=window.setTimeout(()=>n.classList.add('hidden'),4500); }
 function stat(label,value,note){ return '<div class="card"><label>'+label+'</label><strong>'+value+'</strong><small>'+note+'</small></div>'; }
 function heading(title,subtitle,action){ return '<div class="head"><div><h2>'+title+'</h2><p>'+subtitle+'</p></div>'+(action||'')+'</div>'; }
-async function loadGuild(){
-  state.data=await api('/api/guilds/'+state.guildId+'/data');
-  render();
-}
+async function loadGuild(){ state.data=await api('/api/guilds/'+state.guildId+'/data');state.joinRoles=state.data.joinRoles||[];render(); }
 function page(name){
-  state.page=name;
-  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
-  const titles={overview:'Overview',commands:'Command catalogue',moderation:'Moderation history',settings:'Server settings'};
-  $('#title').textContent=titles[name]; $('#crumb').textContent=name.toUpperCase(); render();
+ state.page=name;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
+ const titles={overview:'Overview',commands:'Command catalogue',moderation:'Moderation',settings:'Server settings'};
+ $('#title').textContent=titles[name];$('#crumb').textContent=name.toUpperCase();render();
 }
 function overview(){
-  const d=state.data;
-  const recent=d.moderationCases.slice(0,6);
-  let rows=recent.map(c=>'<tr><td>#'+esc(c.caseId)+'</td><td><span class="tag">'+esc(c.action)+'</span></td><td>'+esc(c.target||c.targetUserId||'Unknown')+'</td><td>'+esc(c.executor||c.moderatorId||'Unknown')+'</td><td class="subtle">'+date(c.createdAt)+'</td></tr>').join('');
-  $('#content').innerHTML='<div class="cards">'+stat('Moderation cases',d.stats.moderationCases,'Recorded case history')+stat('Slash commands',state.commands.length,'Commands currently enabled in Pluto')+'</div>'+heading('Recent moderation activity','Latest recorded actions for '+esc(d.guild.name),'<button class="save" data-go="moderation">View history</button>')+'<div class="panel">'+(rows?'<table class="table"><thead><tr><th>Case</th><th>Action</th><th>Target</th><th>Moderator</th><th>Date</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="empty">No moderation cases have been recorded yet.</div>')+'</div>'+heading('Your Pluto connection','Settings and records are read from the bot’s shared database.')+'<div class="panel"><span class="tag green">Connected</span><p class="subtle">This server is linked to Pluto. Your bot continues running independently of this dashboard.</p></div>';
+ const d=state.data,recent=d.moderationCases.slice(0,6);
+ const rows=recent.map(c=>'<tr><td>#'+esc(c.caseId)+'</td><td><span class="tag">'+esc(c.action)+'</span></td><td>'+esc(c.target||c.targetUserId||'Unknown')+'</td><td>'+esc(c.executor||c.moderatorId||'Unknown')+'</td><td class="subtle">'+date(c.createdAt)+'</td></tr>').join('');
+ $('#content').innerHTML='<div class="cards">'+stat('Moderation cases',d.stats.moderationCases,'Recorded case history')+stat('Slash commands',state.commands.length,'Loaded by Pluto’s command loader')+stat('Join roles',state.joinRoles.length,'Automatically assigned roles')+'</div>'+heading('Recent moderation activity','Latest recorded actions for '+esc(d.guild.name),'<button class="mini" data-go="moderation">Manage cases</button>')+'<div class="panel">'+(rows?'<table class="table"><thead><tr><th>Case</th><th>Action</th><th>Target</th><th>Moderator</th><th>Date</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="empty">No moderation cases have been recorded yet.</div>')+'</div>'+heading('Pluto connection','Settings and case records are read from the same database used by the bot.')+'<div class="panel"><span class="tag green">Connected</span><p class="subtle">Changes made here are saved to Pluto’s shared server configuration.</p></div>';
 }
 function moderation(){
- const rows=state.data.moderationCases.map(c=>'<tr><td>#'+esc(c.caseId)+'</td><td><span class="tag">'+esc(c.action)+'</span></td><td>'+esc(c.target||c.targetUserId||'Unknown')+'</td><td>'+esc(c.executor||c.moderatorId||'Unknown')+'</td><td>'+esc(c.reason||'No reason provided')+'</td><td class="subtle">'+date(c.createdAt)+'</td></tr>').join('');
- $('#content').innerHTML=heading('Moderation case history','Showing up to 100 most recent cases. '+state.data.stats.moderationCases+' total recorded.')+'<div class="panel">'+(rows?'<table class="table"><thead><tr><th>Case</th><th>Action</th><th>Target</th><th>Moderator</th><th>Reason</th><th>Created</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="empty">No moderation cases are available.</div>')+'</div>';
+ const rows=state.data.moderationCases.map(c=>'<tr><td>#'+esc(c.caseId)+'</td><td><span class="tag">'+esc(c.action)+'</span></td><td>'+esc(c.target||c.targetUserId||'Unknown')+'</td><td>'+esc(c.executor||c.moderatorId||'Unknown')+'</td><td>'+esc(c.reason||'No reason provided')+'</td><td class="subtle">'+date(c.createdAt)+'</td><td><button class="mini" data-edit-case="'+esc(c.caseId)+'">Edit</button> <button class="mini danger" data-delete-case="'+esc(c.caseId)+'">Delete</button></td></tr>').join('');
+ $('#content').innerHTML=heading('Moderation actions','Apply actions through Discord and manage Pluto’s case records.')+
+ '<div class="panel action-panel"><div class="action-title"><div><b>New moderation action</b><p class="subtle">The action is applied through Discord and recorded as a Pluto case.</p></div></div><div class="action-form"><select id="mod-action"><option value="warn">Issue warning</option><option value="timeout">Timeout member</option><option value="ban">Ban member</option></select><input id="mod-target" placeholder="Discord user ID"><input id="mod-reason" placeholder="Reason"><select id="mod-duration"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="360">6 hours</option><option value="1440">1 day</option><option value="10080">1 week</option></select><button id="run-mod" class="action-button">Apply action</button></div><p class="subtle">Your Discord permissions and Pluto’s bot permissions and role hierarchy are checked before an action is applied.</p></div>'+
+ heading('Moderation case history','Up to 100 recent cases · '+state.data.stats.moderationCases+' total recorded.')+
+ '<div class="panel">'+(rows?'<table class="table"><thead><tr><th>Case</th><th>Action</th><th>Target</th><th>Moderator</th><th>Reason</th><th>Created</th><th>Manage</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="empty">No moderation cases are available.</div>')+'</div>';
+ $('#run-mod').addEventListener('click',async()=>{
+  const b=$('#run-mod');b.disabled=true;b.textContent='Applying…';
+  try{const out=await api('/api/guilds/'+state.guildId+'/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:$('#mod-action').value,targetUserId:$('#mod-target').value.trim(),reason:$('#mod-reason').value.trim(),duration:Number($('#mod-duration').value)})});toast('Action completed and case #'+out.case.caseId+' recorded.');await loadGuild();}
+  catch(e){toast(e.message);}finally{b.disabled=false;b.textContent='Apply action';}
+ });
+ document.querySelectorAll('[data-edit-case]').forEach(b=>b.addEventListener('click',async()=>{
+  const item=state.data.moderationCases.find(c=>String(c.caseId)===b.dataset.editCase),reason=window.prompt('Edit the reason for case #'+b.dataset.editCase,item?.reason||'');if(reason===null)return;
+  try{await api('/api/guilds/'+state.guildId+'/cases/'+b.dataset.editCase,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason})});toast('Case reason updated.');await loadGuild();}catch(e){toast(e.message);}
+ }));
+ document.querySelectorAll('[data-delete-case]').forEach(b=>b.addEventListener('click',async()=>{
+  if(!window.confirm('Permanently delete case #'+b.dataset.deleteCase+' from Pluto’s case history?'))return;
+  try{await api('/api/guilds/'+state.guildId+'/cases/'+b.dataset.deleteCase,{method:'DELETE'});toast('Case deleted.');await loadGuild();}catch(e){toast(e.message);}
+ }));
 }
 function commands(){
- const q=state.commands;
- $('#content').innerHTML='<input class="search" id="search" placeholder="Search commands…">'+heading('Command catalogue','Only commands included in Pluto’s active command loader are shown.')+'<div class="command-grid" id="commandList">'+q.map(c=>'<article class="command" data-search="'+esc((c.name+' '+c.description+' '+c.category).toLowerCase())+'"><b>/'+esc(c.name)+'</b><p>'+esc(c.description)+'</p><span class="tag">'+esc(c.category)+'</span></article>').join('')+'</div>';
+ $('#content').innerHTML='<input class="search" id="search" placeholder="Search commands…">'+heading('Command catalogue','This list is built from Pluto’s approved command loader.')+'<div class="command-grid" id="commandList">'+state.commands.map(c=>'<article class="command" data-search="'+esc((c.name+' '+c.description+' '+c.category).toLowerCase())+'"><b>/'+esc(c.name)+'</b><p>'+esc(c.description)+'</p><span class="tag">'+esc(c.category)+'</span>'+(c.options?.length?'<small class="subtle"> · '+esc(c.options.map(o=>o.name).join(', '))+'</small>':'')+'</article>').join('')+'</div>';
  $('#search').addEventListener('input',e=>{const v=e.target.value.toLowerCase();document.querySelectorAll('.command').forEach(c=>c.classList.toggle('hidden',!c.dataset.search.includes(v)));});
 }
 async function settings(){
- const c=state.data.config||{}, l=c.logging||{};
+ const c=state.data.config||{},l=c.logging||{};
  if(!state.channels.length){try{state.channels=(await api('/api/guilds/'+state.guildId+'/channels')).channels;}catch{}}
- const options='<option value="">Not configured</option>'+state.channels.map(ch=>'<option value="'+ch.id+'" '+(ch.id===(l.channels&&l.channels.audit||c.logChannelId)?'selected':'')+'>#'+esc(ch.name)+'</option>').join('');
- $('#content').innerHTML=heading('Server settings','Changes save to Pluto’s existing server configuration.')+'<div class="panel"><div class="setting"><div><b>Command prefix</b><small>Prefix for Pluto prefix commands.</small></div><input id="prefix" type="text" maxlength="5" value="'+esc(c.prefix||'!')+'"></div><div class="setting"><div><b>Moderation direct messages</b><small>Allow supported moderation actions to DM members.</small></div><input id="dms" class="switch" type="checkbox" '+(c.moderationDms!==false?'checked':'')+'></div><div class="setting"><div><b>Audit logging</b><small>Enable configured audit events.</small></div><input id="logging" class="switch" type="checkbox" '+(l.enabled?'checked':'')+'></div><div class="setting"><div><b>Audit channel</b><small>Destination for audit events.</small></div><select id="channel">'+options+'</select></div><div class="save"><button id="save">Save changes</button></div></div>';
- $('#save').addEventListener('click',async()=>{const b=$('#save');b.disabled=true;b.textContent='Saving…';try{await api('/api/guilds/'+state.guildId+'/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefix:$('#prefix').value,moderationDms:$('#dms').checked,loggingEnabled:$('#logging').checked,auditChannelId:$('#channel').value||null})});toast('Settings saved to Pluto.');await loadGuild();}catch(e){toast(e.message);}finally{b.disabled=false;b.textContent='Save changes';}});
+ if(!state.roles.length){try{state.roles=(await api('/api/guilds/'+state.guildId+'/roles')).roles;}catch{}}
+ const channelOptions=selected=>'<option value="">Not configured</option>'+state.channels.map(ch=>'<option value="'+ch.id+'" '+(ch.id===selected?'selected':'')+'>#'+esc(ch.name)+'</option>').join('');
+ const roleOptions=selected=>'<option value="">Not configured</option>'+state.roles.map(r=>'<option value="'+r.id+'" '+(r.id===selected?'selected':'')+'>'+esc(r.name)+'</option>').join('');
+ const managerOptions=state.roles.map(r=>'<option value="'+r.id+'" '+((c.managerRoles||[]).includes(r.id)?'selected':'')+'>'+esc(r.name)+'</option>').join('');
+ const audit=(l.channels&&l.channels.audit)||c.logChannelId||'';
+ $('#content').innerHTML=heading('Server settings','Manage configuration stored in Pluto’s shared database.')+
+ '<div class="panel"><h3>Moderation</h3><div class="setting"><div><b>Command prefix</b><small>Prefix for Pluto text commands.</small></div><input id="prefix" type="text" maxlength="5" value="'+esc(c.prefix||'!')+'"></div><div class="setting"><div><b>Moderation direct messages</b><small>Send supported moderation notices to members.</small></div><input id="dms" class="switch" type="checkbox" '+(c.moderationDms!==false?'checked':'')+'></div><div class="setting"><div><b>Primary moderator role</b><small>Configured moderator role.</small></div><select id="mod-role">'+roleOptions(c.modRole||'')+'</select></div><div class="setting"><div><b>Manager roles</b><small>Roles allowed to manage moderation settings.</small></div><select id="manager-roles" multiple size="4">'+managerOptions+'</select></div><h3>Audit logging</h3><div class="setting"><div><b>Audit logging</b><small>Enable configured audit events.</small></div><input id="logging" class="switch" type="checkbox" '+(l.enabled?'checked':'')+'></div><div class="setting"><div><b>Audit channel</b><small>Destination for audit events.</small></div><select id="channel">'+channelOptions(audit)+'</select></div><h3>Welcome & community</h3><div class="setting"><div><b>Welcome channel</b><small>Configured welcome destination.</small></div><select id="welcome-channel">'+channelOptions(c.welcomeChannel||'')+'</select></div><div class="setting"><div><b>Welcome message</b><small>Uses Pluto’s existing message variables.</small></div><input id="welcome-message" type="text" maxlength="1800" value="'+esc(c.welcomeMessage||'')+'"></div><div class="setting"><div><b>Auto role</b><small>Role configured for new members.</small></div><select id="auto-role">'+roleOptions(c.autoRole||'')+'</select></div><div class="setting"><div><b>Report channel</b><small>Destination for user reports.</small></div><select id="report-channel">'+channelOptions(c.reportChannelId||'')+'</select></div><div class="setting"><div><b>Birthday channel</b><small>Destination for birthday messages.</small></div><select id="birthday-channel">'+channelOptions(c.birthdayChannelId||'')+'</select></div><div class="save"><button id="save">Save changes</button></div></div>'+
+ heading('Join roles','Roles assigned automatically through Pluto’s /joinrole feature.')+
+ '<div class="panel"><div class="setting"><div><b>Configured join roles</b><small>Select multiple roles to assign to new members.</small></div><select id="join-roles" multiple size="5">'+state.roles.map(r=>'<option value="'+r.id+'" '+(state.joinRoles.includes(r.id)?'selected':'')+'>'+esc(r.name)+'</option>').join('')+'</select></div><div class="save"><button id="save-joinroles">Save join roles</button></div></div>';
+ $('#save').addEventListener('click',async()=>{
+  const b=$('#save');b.disabled=true;b.textContent='Saving…';
+  try{await api('/api/guilds/'+state.guildId+'/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefix:$('#prefix').value,moderationDms:$('#dms').checked,loggingEnabled:$('#logging').checked,auditChannelId:$('#channel').value||null,modRole:$('#mod-role').value||null,managerRoles:Array.from($('#manager-roles').selectedOptions).map(o=>o.value),welcomeChannel:$('#welcome-channel').value||null,welcomeMessage:$('#welcome-message').value,autoRole:$('#auto-role').value||null,reportChannelId:$('#report-channel').value||null,birthdayChannelId:$('#birthday-channel').value||null})});toast('Server settings saved to Pluto.');await loadGuild();}
+  catch(e){toast(e.message);}finally{b.disabled=false;b.textContent='Save changes';}
+ });
+ $('#save-joinroles').addEventListener('click',async()=>{
+  const b=$('#save-joinroles');b.disabled=true;b.textContent='Saving…';
+  try{const roleIds=Array.from($('#join-roles').selectedOptions).map(o=>o.value);await api('/api/guilds/'+state.guildId+'/joinroles',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({roleIds})});toast('Join roles updated.');await loadGuild();}
+  catch(e){toast(e.message);}finally{b.disabled=false;b.textContent='Save join roles';}
+ });
 }
 function render(){if(!state.data)return;if(state.page==='overview')overview();if(state.page==='commands')commands();if(state.page==='moderation')moderation();if(state.page==='settings')settings();}
 async function boot(){
  try{
-  const values=await Promise.all([api('/api/me'),api('/api/commands')]);
-  state.guilds=values[0].guilds;state.commands=values[1].commands;
-  $('#username').textContent=values[0].user.global_name||values[0].user.username;$('#avatar').src=values[0].user.avatarUrl;
+  const [me,commandData]=await Promise.all([api('/api/me'),api('/api/commands')]);
+  state.guilds=me.guilds;state.commands=commandData.commands;
+  $('#username').textContent=me.user.global_name||me.user.username;$('#avatar').src=me.user.avatarUrl;
   if(!state.guilds.length){showApp();$('#content').innerHTML='<div class="panel empty">No servers found where you have Manage Server permission and Pluto is installed.</div>';return;}
-  state.guildId=state.guilds[0].id;$('#guild').innerHTML=state.guilds.map(g=>'<option value="'+g.id+'">'+esc(g.name)+'</option>').join('');showApp();await loadGuild();
+  state.guildId=state.guilds[0].id;$('#guild').innerHTML=state.guilds.map(g=>'<option value="'+g.id+'">'+esc(g.name)+'</option>').join('');
+  showApp();await loadGuild();
  }catch(e){showLogin();}
 }
 document.addEventListener('click',e=>{const n=e.target.closest('[data-page]');if(n)page(n.dataset.page);const g=e.target.closest('[data-go]');if(g)page(g.dataset.go);});
-$('#guild').addEventListener('change',async e=>{state.guildId=e.target.value;state.channels=[];await loadGuild().catch(err=>toast(err.message));});
+$('#guild').addEventListener('change',async e=>{state.guildId=e.target.value;state.channels=[];state.roles=[];await loadGuild().catch(err=>toast(err.message));});
 $('#logout').addEventListener('click',async()=>{await fetch('/auth/logout',{method:'POST',credentials:'same-origin'});showLogin();});
 boot();
