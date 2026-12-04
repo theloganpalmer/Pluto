@@ -64,8 +64,14 @@ async function settings(){
   if(results[1].status==='fulfilled'){state.roles=results[1].value.roles||[];state.rolesLoaded=true;}
   state.settingsLoading=false;
   const failed=results.filter(x=>x.status==='rejected');
-  if(failed.length){toast('Some Discord settings could not load: '+failed.map(x=>x.reason?.message||'Unknown error').join('; '));}
-  if(state.page==='settings') return settings();
+  if(state.page!=='settings') return;
+  if(failed.length){
+   const message=failed.map(x=>x.reason?.message||'Unknown error').join('; ');
+   $('#content').innerHTML=heading('Settings','Discord did not return all server configuration data.')+'<div class="panel error-panel"><h3>Could not load settings</h3><p>'+esc(message)+'</p><button class="action-button" id="retry-settings">Try again</button></div>';
+   $('#retry-settings').addEventListener('click',()=>{state.channelsLoaded=false;state.rolesLoaded=false;settings();});
+   return;
+  }
+  return settings();
  }
  const channelOptions=selected=>'<option value="">Not configured</option>'+state.channels.map(ch=>'<option value="'+ch.id+'" '+(ch.id===selected?'selected':'')+'>#'+esc(ch.name)+'</option>').join('');
  const roleOptions=selected=>'<option value="">Not configured</option>'+state.roles.map(r=>'<option value="'+r.id+'" '+(r.id===selected?'selected':'')+'>'+esc(r.name)+'</option>').join('');
