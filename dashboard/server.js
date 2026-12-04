@@ -89,8 +89,7 @@ async function freshSession(value) {
   await db.set('temp:pluto_dashboard_session:' + value.id, updated, SESSION_TTL);
   return { id: value.id, ...updated };
 }
-async function authorizedGuilds(value) {
-  const active = await freshSession(value);
+async function authorizedGuilds(active) {
   const userGuilds = await discord('/users/@me/guilds', { headers: { Authorization: 'Bearer ' + active.accessToken } });
   const candidates = userGuilds.filter(g => {
     const p = BigInt(g.permissions || '0');
@@ -276,6 +275,31 @@ async function saveDashboardCase(guildId, action, targetUserId, reason, moderato
   await db.set(key, (Array.isArray(list) ? [...list, record] : [record]).slice(-1000));
   return record;
 }
+async function sendDashboardModLog(guildId, record) {
+  const config = await db.get('guild:' + guildId + ':config', {}) || {};
+  const channelId = config.logging?.channels?.audit ?? config.logging?.channelId ?? config.logChannelId;
+  if (!channelId) return false;
+  const colors = { 'User Warned': 0xFEE75C, 'Member Timed Out': 0xF1C40F, 'Member Banned': 0x721919, 'Member Kicked': 0xFFA500, 'Member Softbanned': 0x721919, 'Member Unbanned': 0x3498db };
+  const embed = {
+    title: record.action + ' · Case #' + record.caseId,
+    color: colors[record.action] || 0x5865F2,
+    fields: [
+      { name: 'User', value: '<@' + record.targetUserId + '> (' + record.targetUserId + ')', inline: true },
+      { name: 'Moderator', value: '<@' + record.moderatorId + '> (' + record.moderatorId + ')', inline: true },
+      { name: 'Reason', value: String(record.reason || 'No reason provided').slice(0, 1024), inline: false },
+      ...(record.duration ? [{ name: 'Duration', value: String(record.duration), inline: true }] : [])
+    ],
+    footer: { text: 'Pluto Dashboard' },
+    timestamp: record.createdAt
+  };
+  await discord('/channels/' + channelId + '/messages', {
+    method: 'POST',
+    headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ embeds: [embed], allowed_mentions: { parse: [] } })
+  });
+  return true;
+}
+
 app.patch('/api/guilds/:guildId/cases/:caseId', requireSession, authorizeGuild, async (req, res) => {
   try {
     const id = Number(req.params.caseId), reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
@@ -302,41 +326,108 @@ app.delete('/api/guilds/:guildId/cases/:caseId', requireSession, authorizeGuild,
   } catch (error) { console.error('Case delete failed:', error.message); res.status(500).json({ error: 'Could not delete this case.' }); }
 });
 app.post('/api/guilds/:guildId/moderation', requireSession, authorizeGuild, async (req, res) => {
-  const guildId = req.guild.id, action = String(req.body.action || ''), targetId = String(req.body.targetUserId || '').trim(), reason = String(req.body.reason || 'No reason provided').trim().slice(0,500), duration = Number(req.body.duration || 10);
+  const guildId = req.guild.id;
+  const action = String(req.body.action || '').toLowerCase();
+  const targetId = String(req.body.targetUserId || '').trim();
+  const reason = String(req.body.reason || 'No reason provided').trim().slice(0, 500) || 'No reason provided';
+  const duration = Number(req.body.duration);
+  const deleteDays = 1;
+  const supported = ['warn', 'timeout', 'ban', 'kick', 'softban', 'unban'];
+  if (!supported.includes(action)) return res.status(400).json({ error: 'Unsupported moderation action.' });
   if (!/^\d{17,20}$/.test(targetId)) return res.status(400).json({ error: 'Enter a valid Discord user ID.' });
-  if (!['warn','ban','timeout'].includes(action)) return res.status(400).json({ error: 'Unsupported moderation action.' });
-  const permission = action === 'ban' ? 4n : 1099511627776n;
-  if (!requireUserPermission(req,res,permission,action === 'ban' ? 'You need Ban Members.' : 'You need Moderate Members.')) return;
-  if (action === 'timeout' && (!Number.isInteger(duration) || duration < 1 || duration > 40320)) return res.status(400).json({ error: 'Timeout duration must be between 1 minute and 28 days.' });
+
+  const permission = action === 'kick' ? 2n : ['ban', 'softban', 'unban'].includes(action) ? 4n : 1099511627776n;
+  const permissionLabel = action === 'kick' ? 'Kick Members' : ['ban', 'softban', 'unban'].includes(action) ? 'Ban Members' : 'Moderate Members';
+  if (!requireUserPermission(req, res, permission, 'You need ' + permissionLabel + ' permission.')) return;
+  if (action === 'timeout' && (!Number.isInteger(duration) || duration < 1 || duration > 40320)) {
+    return res.status(400).json({ error: 'Timeout duration must be between 1 minute and 28 days.' });
+  }
+
   try {
-    const bot = await botMemberAndRoles(guildId), botPermission = action === 'ban' ? 4n : action === 'timeout' ? 1099511627776n : 0n;
-    if ((bot.permissions & botPermission) !== botPermission) return res.status(403).json({ error: 'Pluto is missing the required Discord permission.' });
-    const targetMember = await discord('/guilds/' + guildId + '/members/' + targetId, { headers: { Authorization: 'Bot ' + BOT_TOKEN } }).catch(() => null);
-    if (action !== 'ban' && !targetMember) return res.status(404).json({ error: 'That user must be a member of this server.' });
+    const bot = await botMemberAndRoles(guildId);
+    if ((bot.permissions & permission) !== permission) return res.status(403).json({ error: 'Pluto is missing the required Discord permission.' });
+
+    const targetMember = await discord('/guilds/' + guildId + '/members/' + targetId, {
+      headers: { Authorization: 'Bot ' + BOT_TOKEN }
+    }).catch(() => null);
+    if (['warn', 'timeout', 'kick', 'softban'].includes(action) && !targetMember) {
+      return res.status(404).json({ error: 'That user must be a member of this server.' });
+    }
+
     if (targetMember) {
-      const targetTop = await topPosition(guildId,targetMember);
+      const targetTop = await topPosition(guildId, targetMember);
       if (targetTop >= bot.topPosition) return res.status(403).json({ error: 'Pluto’s highest role must be above the target member’s highest role.' });
       if (!req.guild.owner) {
-        const actorMember = await discord('/guilds/' + guildId + '/members/' + req.session.user.id, { headers: { Authorization: 'Bot ' + BOT_TOKEN } }).catch(() => null);
-        if (!actorMember || await topPosition(guildId,actorMember) <= targetTop) return res.status(403).json({ error: 'Your highest role must be above the target member’s highest role.' });
+        const actorMember = await discord('/guilds/' + guildId + '/members/' + req.session.user.id, {
+          headers: { Authorization: 'Bot ' + BOT_TOKEN }
+        }).catch(() => null);
+        if (!actorMember || await topPosition(guildId, actorMember) <= targetTop) {
+          return res.status(403).json({ error: 'Your highest role must be above the target member’s highest role.' });
+        }
       }
     }
+
     const auditReason = encodeURIComponent('Dashboard action by ' + req.session.user.username + ': ' + reason);
+    let caseAction;
     if (action === 'warn') {
-      if (!targetMember) return res.status(404).json({ error: 'That user must be a member of this server.' });
-      const key = 'guild:' + guildId + ':warnings:' + targetId, warnings = await db.get(key, []);
+      const key = 'guild:' + guildId + ':warnings:' + targetId;
+      const warnings = await db.get(key, []);
       if (!Array.isArray(warnings)) return res.status(500).json({ error: 'Warning data is unavailable.' });
-      const warning = { id: crypto.randomUUID(), guildId, userId: targetId, moderatorId: req.session.user.id, reason, timestamp: Date.now(), status: 'active' };
-      await db.set(key, [...warnings.filter(w => w && w.status !== 'deleted'), warning]);
+      warnings.push({ id: crypto.randomUUID(), guildId, userId: targetId, moderatorId: req.session.user.id, reason, timestamp: Date.now(), status: 'active' });
+      await db.set(key, warnings);
+      caseAction = 'User Warned';
+    } else if (action === 'timeout') {
+      const until = new Date(Date.now() + duration * 60000).toISOString();
+      await discord('/guilds/' + guildId + '/members/' + targetId, {
+        method: 'PATCH',
+        headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json', 'X-Audit-Log-Reason': auditReason },
+        body: JSON.stringify({ communication_disabled_until: until })
+      });
+      caseAction = 'Member Timed Out';
     } else if (action === 'ban') {
-      await discord('/guilds/' + guildId + '/bans/' + targetId, { method:'PUT', headers:{ Authorization:'Bot ' + BOT_TOKEN, 'Content-Type':'application/json', 'X-Audit-Log-Reason':auditReason }, body:JSON.stringify({ delete_message_seconds:0 }) });
+      await discord('/guilds/' + guildId + '/bans/' + targetId, {
+        method: 'PUT',
+        headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json', 'X-Audit-Log-Reason': auditReason },
+        body: JSON.stringify({ delete_message_seconds: 0 })
+      });
+      caseAction = 'Member Banned';
+    } else if (action === 'kick') {
+      await discord('/guilds/' + guildId + '/members/' + targetId, {
+        method: 'DELETE',
+        headers: { Authorization: 'Bot ' + BOT_TOKEN, 'X-Audit-Log-Reason': auditReason }
+      });
+      caseAction = 'Member Kicked';
+    } else if (action === 'softban') {
+      await discord('/guilds/' + guildId + '/bans/' + targetId, {
+        method: 'PUT',
+        headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json', 'X-Audit-Log-Reason': auditReason },
+        body: JSON.stringify({ delete_message_seconds: deleteDays * 86400 })
+      });
+      await discord('/guilds/' + guildId + '/bans/' + targetId, {
+        method: 'DELETE',
+        headers: { Authorization: 'Bot ' + BOT_TOKEN, 'X-Audit-Log-Reason': encodeURIComponent('Softban completed: ' + reason) }
+      });
+      caseAction = 'Member Softbanned';
     } else {
-      const until = new Date(Date.now() + duration*60000).toISOString();
-      await discord('/guilds/' + guildId + '/members/' + targetId, { method:'PATCH', headers:{ Authorization:'Bot ' + BOT_TOKEN, 'Content-Type':'application/json', 'X-Audit-Log-Reason':auditReason }, body:JSON.stringify({ communication_disabled_until:until }) });
+      await discord('/guilds/' + guildId + '/bans/' + targetId, {
+        method: 'DELETE',
+        headers: { Authorization: 'Bot ' + BOT_TOKEN, 'X-Audit-Log-Reason': auditReason }
+      });
+      caseAction = 'Member Unbanned';
     }
-    const record = await saveDashboardCase(guildId, action === 'warn' ? 'User Warned' : action === 'ban' ? 'Member Banned' : 'Member Timed Out', targetId, reason, req.session.user, action === 'timeout' ? duration + ' minutes' : null);
-    res.json({ ok:true, case:record });
-  } catch (error) { console.error('Dashboard moderation action failed:', error.message); res.status(400).json({ error:error.message || 'Moderation action failed.' }); }
+
+    const record = await saveDashboardCase(guildId, caseAction, targetId, reason, req.session.user, action === 'timeout' ? duration + ' minutes' : null);
+    try {
+      await sendDashboardModLog(guildId, record);
+    } catch (logError) {
+      console.error('Dashboard moderation log delivery failed:', logError.message);
+      return res.status(502).json({ error: 'The Discord action and case were completed, but Pluto could not post to the configured mod-logs channel. Check that Pluto can send messages and embed links there.', case: record, actionCompleted: true });
+    }
+    res.json({ ok: true, case: record });
+  } catch (error) {
+    console.error('Dashboard moderation action failed:', error.message);
+    res.status(400).json({ error: error.message || 'Moderation action failed.' });
+  }
 });
 app.put('/api/guilds/:guildId/welcome', requireSession, authorizeGuild, async (req,res) => {
   try {
