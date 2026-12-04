@@ -16,6 +16,7 @@ const SECRET = process.env.DASHBOARD_SESSION_SECRET;
 const BASE_URL = (process.env.DASHBOARD_URL || '').replace(/\/$/, '');
 const API = 'https://discord.com/api/v10';
 const COOKIE = 'pluto_dashboard_session';
+const SESSION_TTL = 30 * 24 * 60 * 60;
 
 if (!CLIENT_ID || !CLIENT_SECRET || !BOT_TOKEN || !SECRET || SECRET.length < 32 || !BASE_URL) {
   console.error('Missing dashboard configuration. Set CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_TOKEN, DASHBOARD_SESSION_SECRET (32+ chars), and DASHBOARD_URL.');
@@ -53,19 +54,21 @@ function readSessionId(req) {
   return parts[0];
 }
 function setSession(res, id) {
-  res.cookie(COOKIE, id + '.' + sign(id), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 604800000 });
+  res.cookie(COOKIE, id + '.' + sign(id), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: SESSION_TTL * 1000 });
 }
 async function session(req) {
   const id = readSessionId(req);
   if (!id) return null;
   const data = await db.get('temp:pluto_dashboard_session:' + id, null);
-  if (!data || data.expiresAt < Date.now()) return null;
+  if (!data) return null;
   return { id, ...data };
 }
 async function requireSession(req, res, next) {
   try {
-    req.session = await session(req);
-    if (!req.session) return res.status(401).json({ error: 'Please sign in with Discord.' });
+    const existing = await session(req);
+    if (!existing) return res.status(401).json({ error: 'Your Discord session is no longer available. Please sign in again.' });
+    req.session = await freshSession(existing);
+    setSession(res, req.session.id);
     next();
   } catch { res.status(500).json({ error: 'Could not load your session.' }); }
 }
@@ -76,12 +79,15 @@ async function discord(pathname, options) {
   return body;
 }
 async function freshSession(value) {
-  if (value.expiresAt > Date.now() + 60000) return value;
+  if (value.expiresAt > Date.now() + 60000) {
+    await db.set('temp:pluto_dashboard_session:' + value.id, { user: value.user, accessToken: value.accessToken, refreshToken: value.refreshToken, expiresAt: value.expiresAt }, SESSION_TTL);
+    return value;
+  }
   if (!value.refreshToken) throw new Error('Your Discord session expired. Please sign in again.');
   const form = new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, grant_type: 'refresh_token', refresh_token: value.refreshToken });
   const token = await discord('/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form });
   const updated = { user: value.user, accessToken: token.access_token, refreshToken: token.refresh_token || value.refreshToken, expiresAt: Date.now() + Number(token.expires_in || 604800) * 1000 };
-  await db.set('temp:pluto_dashboard_session:' + value.id, updated, 604800);
+  await db.set('temp:pluto_dashboard_session:' + value.id, updated, SESSION_TTL);
   return { id: value.id, ...updated };
 }
 async function authorizedGuilds(value) {
@@ -132,7 +138,7 @@ app.get('/auth/callback', async (req, res) => {
     const user = await discord('/users/@me', { headers: { Authorization: 'Bearer ' + token.access_token } });
     const id = crypto.randomBytes(32).toString('hex');
     const data = { user: { id: user.id, username: user.username, global_name: user.global_name, avatar: user.avatar }, accessToken: token.access_token, refreshToken: token.refresh_token, expiresAt: Date.now() + Number(token.expires_in || 604800) * 1000 };
-    await db.set('temp:pluto_dashboard_session:' + id, data, 604800);
+    await db.set('temp:pluto_dashboard_session:' + id, data, SESSION_TTL);
     setSession(res, id);
     res.clearCookie('pluto_dashboard_oauth_state', { path: '/' });
     res.redirect('/');
@@ -151,19 +157,46 @@ app.get('/api/me', requireSession, async (req, res) => {
 });
 async function commands() {
   const directory = path.resolve(root, '../src/commands');
+  const { isCommandCategoryEnabled } = await import('../src/config/bot.js');
+  const allowed = new Set([
+    'addrole', 'afk', 'avatar', 'ban', 'botrestart', 'cases', 'christmas', 'clean',
+    'dadjoke', 'deleterole', 'dm', 'dog', 'flip', 'ignorerole', 'joinrole', 'kick',
+    'lock', 'logging', 'massban', 'masskick', 'modconfig', 'modlogs', 'nickname',
+    'ping', 'poll', 'prefix', 'purge', 'removerole', 'review', 'role', 'roll', 'say', 'ticket',
+    'serverinfo', 'slowmode', 'softban', 'timeout', 'unban', 'unlock', 'untimeout',
+    'uptime', 'usernotes', 'warn', 'warnings', 'whois'
+  ]);
+  const extras = new Set(['avatar', 'flip', 'ping', 'roll', 'serverinfo', 'uptime']);
   const found = [];
   async function walk(dir) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (entry.name !== 'modules') await walk(path.join(dir, entry.name));
+        continue;
+      }
+      if (!entry.isFile() || !entry.name.endsWith('.js')) continue;
       const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) await walk(full);
-      else if (entry.isFile() && entry.name.endsWith('.js')) {
-        try {
-          const mod = await import('file://' + full);
-          const command = mod.default || mod;
-          if (!command.data || !command.data.toJSON || command.supportServerOnly) continue;
-          const data = command.data.toJSON();
-          found.push({ name: data.name, description: data.description || '', category: path.basename(path.dirname(full)), options: (data.options || []).map(o => ({ name: o.name, description: o.description || '', options: (o.options || []).map(s => s.name) })) });
-        } catch (error) { console.warn('Command catalogue skipped ' + full + ': ' + error.message); }
+      const name = path.basename(entry.name, '.js').toLowerCase();
+      if (!allowed.has(name)) continue;
+      const category = path.basename(path.dirname(full));
+      if (!extras.has(name) && !isCommandCategoryEnabled(category)) continue;
+      try {
+        const mod = await import('file://' + full);
+        const command = mod.default || mod;
+        if (!command.data || typeof command.data.toJSON !== 'function' || typeof command.execute !== 'function' || command.supportServerOnly) continue;
+        const data = command.data.toJSON();
+        found.push({
+          name: data.name,
+          description: data.description || '',
+          category: extras.has(name) ? 'Moderation' : category,
+          options: (data.options || []).map(o => ({
+            name: o.name,
+            description: o.description || '',
+            options: (o.options || []).map(s => s.name)
+          }))
+        });
+      } catch (error) {
+        console.warn('Command catalogue skipped ' + full + ': ' + error.message);
       }
     }
   }
