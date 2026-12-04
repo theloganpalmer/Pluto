@@ -78,16 +78,23 @@ async function freshSession(value) {
 }
 async function authorizedGuilds(value) {
   const active = await freshSession(value);
-  const headers = { Authorization: 'Bearer ' + active.accessToken };
-  const [userGuilds, botGuilds] = await Promise.all([
-    discord('/users/@me/guilds', { headers }),
-    discord('/users/@me/guilds', { headers: { Authorization: 'Bot ' + BOT_TOKEN } })
-  ]);
-  const botIds = new Set(botGuilds.map(g => g.id));
-  return userGuilds.filter(g => {
+  const userGuilds = await discord('/users/@me/guilds', { headers: { Authorization: 'Bearer ' + active.accessToken } });
+  const candidates = userGuilds.filter(g => {
     const p = BigInt(g.permissions || '0');
-    return botIds.has(g.id) && (g.owner || (p & 8n) === 8n || (p & 32n) === 32n);
-  }).map(g => ({ id: g.id, name: g.name, icon: g.icon }));
+    return g.owner || (p & 8n) === 8n || (p & 32n) === 32n;
+  });
+  const available = [];
+  for (let index = 0; index < candidates.length; index += 5) {
+    const batch = candidates.slice(index, index + 5);
+    const checked = await Promise.all(batch.map(async guild => {
+      try {
+        await discord('/guilds/' + guild.id, { headers: { Authorization: 'Bot ' + BOT_TOKEN } });
+        return guild;
+      } catch { return null; }
+    }));
+    available.push(...checked.filter(Boolean));
+  }
+  return available.map(g => ({ id: g.id, name: g.name, icon: g.icon }));
 }
 async function authorizeGuild(req, res, next) {
   try {
