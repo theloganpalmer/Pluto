@@ -21,7 +21,7 @@ async function loadGuild(){
 function page(name){
   state.page=name;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
-  const titles={overview:'Overview',commands:'Command catalogue',moderation:'Moderation history',tickets:'Support tickets',settings:'Server settings'};
+  const titles={overview:'Overview',commands:'Command catalogue',moderation:'Moderation history',settings:'Server settings'};
   $('#title').textContent=titles[name]; $('#crumb').textContent=name.toUpperCase(); render();
 }
 function overview(){
@@ -33,10 +33,6 @@ function overview(){
 function moderation(){
  const rows=state.data.moderationCases.map(c=>'<tr><td>#'+esc(c.caseId)+'</td><td><span class="tag">'+esc(c.action)+'</span></td><td>'+esc(c.target||c.targetUserId||'Unknown')+'</td><td>'+esc(c.executor||c.moderatorId||'Unknown')+'</td><td>'+esc(c.reason||'No reason provided')+'</td><td class="subtle">'+date(c.createdAt)+'</td></tr>').join('');
  $('#content').innerHTML=heading('Moderation case history','Showing up to 100 most recent cases. '+state.data.stats.moderationCases+' total recorded.')+'<div class="panel">'+(rows?'<table class="table"><thead><tr><th>Case</th><th>Action</th><th>Target</th><th>Moderator</th><th>Reason</th><th>Created</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="empty">No moderation cases are available.</div>')+'</div>';
-}
-function tickets(){
- const rows=state.data.tickets.map(t=>'<tr><td>#'+esc(t.number||'?')+'</td><td>'+esc(t.userId)+'</td><td>'+esc(t.category||'General')+'</td><td><span class="tag '+(t.status==='open'?'green':'red')+'">'+esc(t.status)+'</span></td><td>'+date(t.createdAt)+'</td><td>'+esc(t.claimedBy||'Unclaimed')+'</td></tr>').join('');
- $('#content').innerHTML=heading('Ticket records','Current ticket state stored by Pluto.')+'<div class="panel">'+(rows?'<table class="table"><thead><tr><th>Ticket</th><th>Owner ID</th><th>Category</th><th>Status</th><th>Opened</th><th>Claimed by</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="empty">No ticket records are stored for this server. Tickets are currently configured for Pluto’s official support server.</div>')+'</div><p class="subtle">Ticket actions from the website are not enabled in this initial release. Existing Discord ticket controls continue to work.</p>';
 }
 function commands(){
  const q=state.commands;
@@ -50,7 +46,7 @@ async function settings(){
  $('#content').innerHTML=heading('Server settings','Changes save to Pluto’s existing server configuration.')+'<div class="panel"><div class="setting"><div><b>Command prefix</b><small>Prefix for Pluto prefix commands.</small></div><input id="prefix" type="text" maxlength="5" value="'+esc(c.prefix||'!')+'"></div><div class="setting"><div><b>Moderation direct messages</b><small>Allow supported moderation actions to DM members.</small></div><input id="dms" class="switch" type="checkbox" '+(c.moderationDms!==false?'checked':'')+'></div><div class="setting"><div><b>Audit logging</b><small>Enable configured audit events.</small></div><input id="logging" class="switch" type="checkbox" '+(l.enabled?'checked':'')+'></div><div class="setting"><div><b>Audit channel</b><small>Destination for audit events.</small></div><select id="channel">'+options+'</select></div><div class="save"><button id="save">Save changes</button></div></div>';
  $('#save').addEventListener('click',async()=>{const b=$('#save');b.disabled=true;b.textContent='Saving…';try{await api('/api/guilds/'+state.guildId+'/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefix:$('#prefix').value,moderationDms:$('#dms').checked,loggingEnabled:$('#logging').checked,auditChannelId:$('#channel').value||null})});toast('Settings saved to Pluto.');await loadGuild();}catch(e){toast(e.message);}finally{b.disabled=false;b.textContent='Save changes';}});
 }
-function render(){if(!state.data)return;if(state.page==='overview')overview();if(state.page==='commands')commands();if(state.page==='moderation')moderation();if(state.page==='tickets')tickets();if(state.page==='settings')settings();}
+function render(){if(!state.data)return;if(state.page==='overview')overview();if(state.page==='commands')commands();if(state.page==='moderation')moderation();if(state.page==='settings')settings();}
 async function boot(){
  try{
   const values=await Promise.all([api('/api/me'),api('/api/commands')]);
