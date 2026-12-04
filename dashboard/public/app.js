@@ -6,7 +6,7 @@ async function api(url, options) {
   const response = await fetch(url, Object.assign({ credentials:'same-origin' }, options || {}));
   const data = await response.json().catch(() => ({}));
   if (response.status === 401) showLogin();
-  if (!response.ok) throw new Error(data.error || 'Request failed.');
+  if (!response.ok) { const error = new Error(data.error || 'Request failed.'); error.status = response.status; throw error; }
   return data;
 }
 function showLogin(){ $('#login').classList.remove('hidden'); $('#app').classList.add('hidden'); }
@@ -117,7 +117,7 @@ async function boot(){
   if(!state.guilds.length){showApp();$('#content').innerHTML='<div class="panel empty">No servers found where you have Manage Server permission and Pluto is installed.</div>';return;}
   state.guildId=state.guilds[0].id;$('#guild').innerHTML=state.guilds.map(g=>'<option value="'+g.id+'">'+esc(g.name)+'</option>').join('');
   showApp();await loadGuild();
- }catch(e){showApp();$('#content').innerHTML='<div class="panel error-panel"><h3>Could not load your dashboard</h3><p>'+esc(e.message||'A temporary connection issue occurred.')+'</p><button class="action-button" id="retry-dashboard">Try again</button></div>';$('#retry-dashboard')?.addEventListener('click',boot);}
+ }catch(e){if(e.status===401){showLogin();return;}showApp();$('#content').innerHTML='<div class="panel error-panel"><h3>Could not load your dashboard</h3><p>'+esc(e.message||'A temporary connection issue occurred.')+'</p><button class="action-button" id="retry-dashboard">Try again</button></div>';$('#retry-dashboard')?.addEventListener('click',boot);}
 }
 document.addEventListener('click',e=>{const n=e.target.closest('[data-page]');if(n)page(n.dataset.page);const g=e.target.closest('[data-go]');if(g)page(g.dataset.go);});
 $('#guild').addEventListener('change',async e=>{state.guildId=e.target.value;state.channels=[];state.roles=[];state.channelsLoaded=false;state.rolesLoaded=false;await loadGuild().catch(err=>toast(err.message));});
