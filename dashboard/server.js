@@ -34,7 +34,7 @@ app.use((req, res, next) => {
   const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
   const secureRequest = req.secure || forwardedProto === 'https';
   if (req.path !== '/health' && !secureRequest) return res.redirect(308, 'https://' + req.headers.host + req.originalUrl);
-  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
