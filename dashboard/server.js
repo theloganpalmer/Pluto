@@ -171,7 +171,7 @@ app.get('/api/me', requireSession, async (req, res) => {
   try {
     const guilds = await authorizedGuilds(req.session);
     res.json({ user: { ...req.session.user, avatarUrl: avatar(req.session.user) }, guilds });
-  } catch (error) { res.status(401).json({ error: error.message }); }
+  } catch (error) { console.error('Dashboard /api/me failed:', error.message); res.status(503).json({ error: 'Discord is temporarily unavailable while checking your servers. Your sign-in is still saved. Please retry.' }); }
 });
 async function commands() {
   const directory = path.resolve(root, '../src/commands');
@@ -258,12 +258,12 @@ app.get('/api/guilds/:guildId/channels', requireSession, authorizeGuild, async (
   try {
     const channels = await discord('/guilds/' + req.guild.id + '/channels', { headers: { Authorization: 'Bot ' + BOT_TOKEN } });
     res.json({ channels: channels.filter(c => c.type === 0).map(c => ({ id: c.id, name: c.name })) });
-  } catch { res.status(502).json({ error: 'Could not load Discord channels.' }); }
+  } catch (error) { console.error('Dashboard channel fetch failed:', error.message); res.status(502).json({ error: 'Could not load Discord channels: ' + error.message }); }
 });
 
 app.get('/api/guilds/:guildId/roles', requireSession, authorizeGuild, async (req, res) => {
   try { const roles = await discord('/guilds/' + req.guild.id + '/roles', { headers: { Authorization: 'Bot ' + BOT_TOKEN } }); res.json({ roles: roles.filter(r => !r.managed && r.name !== '@everyone').sort((a,b) => b.position-a.position).map(r => ({ id:r.id, name:r.name, position:r.position })) }); }
-  catch { res.status(502).json({ error: 'Could not load server roles.' }); }
+  catch (error) { console.error('Dashboard role fetch failed:', error.message); res.status(502).json({ error: 'Could not load server roles: ' + error.message }); }
 });
 function hasPermission(value, bit) { try { return (BigInt(value || '0') & BigInt(bit)) === BigInt(bit); } catch { return false; } }
 function requireUserPermission(req, res, bit, message) {
@@ -315,7 +315,7 @@ async function sendDashboardModLog(guildId, record) {
   const memberOverwrite = overwrites.find(x => x.type === 1 && x.id === bot.member.user.id);
   if (memberOverwrite) permissions = (permissions & ~BigInt(memberOverwrite.deny || '0')) | BigInt(memberOverwrite.allow || '0');
   const required = (1n << 11n) | (1n << 14n);
-  if ((permissions & required) !== required) throw new Error('Pluto needs Send Messages and Embed Links permissions in #' + channel.name + '.');
+  if ((permissions & 8n) !== 8n && (permissions & required) !== required) throw new Error('Pluto needs Send Messages and Embed Links permissions in #' + channel.name + '.');
   const colors = { 'User Warned': 0xFEE75C, 'Member Timed Out': 0xF1C40F, 'Member Banned': 0x721919, 'Member Kicked': 0xFFA500, 'Member Softbanned': 0x721919, 'Member Unbanned': 0x3498db };
   const embed = {
     title: record.action + ' · Case #' + record.caseId,
