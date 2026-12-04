@@ -28,8 +28,16 @@ if (!db.isAvailable()) {
 }
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+app.use((req, res, next) => {
+  if (req.headers['x-forwarded-proto'] && req.headers['x-forwarded-proto'] !== 'https') {
+    return res.redirect(308, 'https://' + req.headers.host + req.originalUrl);
+  }
+  next();
+});
 app.use(express.json({ limit: '32kb' }));
-app.use(express.static(path.join(root, 'public')));
+app.use(express.static(path.join(root, 'public'), { etag: false, lastModified: false, maxAge: 0, setHeaders(res) {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+} }));
 
 const sign = value => crypto.createHmac('sha256', SECRET).update(value).digest('base64url');
 const equal = (a, b) => { const x = Buffer.from(String(a)); const y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
@@ -172,14 +180,12 @@ app.get('/api/guilds/:guildId/data', requireSession, authorizeGuild, async (req,
     const id = req.guild.id;
     const values = await Promise.all([
       db.get('guild:' + id + ':config', {}),
-      db.get('moderation_cases_list_' + id, []),
-      db.get('pluto:tickets:' + id + ':state:v1', {})
+      db.get('moderation_cases_list_' + id, [])
     ]);
     const config = values[0] || {};
     const cases = Array.isArray(values[1]) ? values[1] : [];
-    const tickets = Object.values(values[2] && values[2].tickets || {}).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
     cases.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    res.json({ guild: req.guild, config, moderationCases: cases.slice(0, 100), tickets, stats: { moderationCases: cases.length, openTickets: tickets.filter(t => t.status === 'open').length, closedTickets: tickets.filter(t => t.status === 'closed').length } });
+    res.json({ guild: req.guild, config, moderationCases: cases.slice(0, 100), stats: { moderationCases: cases.length } });
   } catch (error) { console.error('Dashboard data error:', error.message); res.status(500).json({ error: 'Could not load server data.' }); }
 });
 app.put('/api/guilds/:guildId/settings', requireSession, authorizeGuild, async (req, res) => {
