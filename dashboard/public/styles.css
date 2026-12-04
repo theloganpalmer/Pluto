@@ -79,3 +79,29 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .secondary-button{background:#fff;color:#7654c8;border:1px solid #ded6ee;border-radius:7px;padding:10px 15px;font-weight:650;cursor:pointer}
 .secondary-button:hover{background:#f6f2fc}
 .save{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+/* Pluto's own purple identity */
+.shell aside{background:#211735;color:#f7f3ff;border-right:1px solid #34254d}
+.shell aside .brand{color:#fff}
+.shell aside .brand span{color:#b99cff}
+.shell aside>label{color:#a99bbf}
+.shell aside #guild{background:#302247;color:#f5efff;border-color:#493663}
+.shell aside nav button{color:#c8bdd9;background:transparent;border-radius:6px}
+.shell aside nav button:hover{background:#302247;color:#fff}
+.shell aside nav button.active{background:#3b2a58;color:#fff;box-shadow:inset 3px 0 #b99cff}
+.shell aside .connected{color:#c6aaff}
+.shell aside .user{border-top:1px solid #3b2b52}
+.shell aside .user b{color:#f5efff}
+.shell aside .user button{color:#c6aaff}
+.shell main{background:#f7f6fa}
+.shell main header{border-bottom:1px solid #e8e4ef}
+.shell main header h1{color:#2e263b;letter-spacing:-.035em}
+.head h2{color:#30283e;letter-spacing:-.025em}
+.card strong{color:#30283e}
+.panel h3{color:#30283e}
+.table th{color:#81798f}
+.table td{border-color:#f0edf4}
+.action-form input,.action-form select,.settings-main input:not(.switch),.settings-main select{border:1px solid #e1dbea;border-radius:6px;background:#fff;color:#30283e}
+.action-form input:focus,.action-form select:focus,.settings-main input:focus,.settings-main select:focus{border-color:#9c80d6;box-shadow:0 0 0 3px rgba(118,84,200,.1);outline:0}
+.shell footer{color:#92899e}
+@media(max-width:800px){.shell aside{background:#211735}.shell aside nav{background:#211735}}
