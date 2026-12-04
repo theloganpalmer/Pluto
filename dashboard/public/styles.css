@@ -27,3 +27,37 @@ nav button.active,nav button:hover{background:#eaf0ec;color:#315b4c}
 .duration-wrap.hidden{display:none}
 @media(max-width:1050px){.action-form{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){.action-form{grid-template-columns:1fr}}
+
+:root{--bg:#f7f6fa;--panel:#fff;--line:#e8e4ef;--text:#292536;--muted:#777184;--purple:#7654c8;--purple-soft:#f0ebfa;--green:#7654c8;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{background:#f7f6fa;color:#292536;letter-spacing:-.01em}
+.shell aside{background:#fff;border-right:1px solid #e8e4ef}
+.brand span,.login h1 span{color:#7654c8}
+.login{background:#f7f6fa}
+.login-card{border:1px solid #e8e4ef;border-radius:14px;box-shadow:0 12px 40px rgba(44,31,72,.06)}
+.logo,.brand i{background:#f0ebfa}
+.primary,.connect-pluto,.save button,.action-button{background:#7654c8;color:#fff}
+.primary:hover,.connect-pluto:hover,.save button:hover,.action-button:hover{background:#6543b6}
+.add-server{border-color:#ded6ee;color:#6245a6}
+nav button.active,nav button:hover{background:#f0ebfa;color:#6543b6}
+.card,.panel,.command{border-radius:10px;box-shadow:0 1px 3px rgba(35,24,56,.035);border-color:#e8e4ef}
+.card{padding:20px}
+.panel{padding:22px}
+.command:hover{border-color:#c8b8e9}
+.tag,.mini{background:#f0ebfa;color:#6543b6}
+.notice{background:#f0ebfa;border-color:#ded4f1;color:#50378c}
+.live,.connected{color:#7654c8}
+.settings-layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:18px;align-items:start}
+.settings-index{position:sticky;top:20px;display:flex;flex-direction:column;gap:5px;padding:10px;background:#fff;border:1px solid #e8e4ef;border-radius:10px}
+.settings-index a{padding:10px 12px;border-radius:7px;color:#6d667a;text-decoration:none;font-size:13px;font-weight:600}
+.settings-index a:hover{background:#f0ebfa;color:#6543b6}
+.settings-main{min-width:0}
+.settings-main .panel{margin-bottom:16px}
+.settings-main .setting{display:grid;grid-template-columns:minmax(170px,1fr) minmax(180px,320px);gap:20px;align-items:center;padding:13px 0;border-bottom:1px solid #f0edf4}
+.settings-main .setting:last-child{border-bottom:0}
+.settings-main h3{margin:0 0 12px;font-size:15px}
+.settings-main input:not(.switch),.settings-main select{width:100%;min-width:0}
+.settings-main select[multiple]{min-height:110px}
+.loading-panel{min-height:170px;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#777184}
+.loader{width:22px;height:22px;border:2px solid #e8e4ef;border-top-color:#7654c8;border-radius:50%;animation:pluto-spin .8s linear infinite}
+@keyframes pluto-spin{to{transform:rotate(360deg)}}
+@media(max-width:800px){.settings-layout{grid-template-columns:1fr}.settings-index{position:static;flex-direction:row;overflow:auto}.settings-index a{white-space:nowrap}.settings-main .setting{grid-template-columns:1fr;gap:8px}}
