@@ -88,6 +88,15 @@ async function settings(){
   try{await api('/api/guilds/'+state.guildId+'/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefix:$('#prefix').value,moderationDms:$('#dms').checked,loggingEnabled:$('#logging').checked,auditChannelId:$('#channel').value||null,modRole:$('#mod-role').value||null,managerRoles:Array.from($('#manager-roles').selectedOptions).map(o=>o.value),reportChannelId:$('#report-channel').value||null,birthdayChannelId:$('#birthday-channel').value||null})});toast('Server settings saved to Pluto.');await loadGuild();}
   catch(e){toast(e.message);}finally{b.disabled=false;b.textContent='Save settings';}
  });
+ $('#test-logs').addEventListener('click',async()=>{
+  const b=$('#test-logs');b.disabled=true;b.textContent='Sending…';
+  try{
+   const channelId=$('#channel').value;
+   if(!channelId) throw new Error('Choose an Audit channel first.');
+   await api('/api/guilds/'+state.guildId+'/logging/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channelId})});
+   toast('Test log sent. Check the selected Audit channel in Discord.');
+  }catch(e){toast(e.message);}finally{b.disabled=false;b.textContent='Send test log';}
+ });
  $('#save-welcome').addEventListener('click',async()=>{
   const b=$('#save-welcome');b.disabled=true;b.textContent='Saving…';
   try{const role=$('#autorole').value;await api('/api/guilds/'+state.guildId+'/welcome',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:$('#welcome-enabled').checked,channelId:$('#welcome-channel').value||null,welcomeMessage:$('#welcome-message').value,welcomePing:$('#welcome-ping').checked,welcomeImage:$('#welcome-image').value.trim()||null,roleIds:role?[role]:[],goodbyeEnabled:$('#goodbye-enabled').checked,goodbyeChannelId:$('#goodbye-channel').value||null,leaveMessage:$('#leave-message').value,goodbyePing:$('#goodbye-ping').checked})});toast('Welcome settings saved to Pluto.');await loadGuild();}
