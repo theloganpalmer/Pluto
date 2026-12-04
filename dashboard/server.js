@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readdir } from 'node:fs/promises';
 import { db } from '../src/utils/database/wrapper.js';
+import { WarningService } from '../src/services/moderation/warningService.js';
 
 const app = express();
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -30,8 +31,15 @@ if (!db.isAvailable()) {
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use((req, res, next) => {
-  if (req.path !== '/health' && !req.secure) return res.redirect(308, 'https://' + req.headers.host + req.originalUrl);
-  res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  const secureRequest = req.secure || forwardedProto === 'https';
+  if (req.path !== '/health' && !secureRequest) return res.redirect(308, 'https://' + req.headers.host + req.originalUrl);
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://cdn.discordapp.com https://media.discordapp.net data:; connect-src 'self' https://discord.com; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://discord.com; upgrade-insecure-requests");
   next();
 });
 app.use(express.json({ limit: '32kb' }));
@@ -289,23 +297,41 @@ async function saveDashboardCase(guildId, action, targetUserId, reason, moderato
 async function sendDashboardModLog(guildId, record) {
   const config = await db.get('guild:' + guildId + ':config', {}) || {};
   const channelId = config.logging?.channels?.audit ?? config.logging?.channelId ?? config.logChannelId;
-  if (!channelId) return false;
+  if (!channelId) throw new Error('No Audit channel is configured. Open Settings and select an Audit channel.');
+  const headers = { Authorization: 'Bot ' + BOT_TOKEN };
+  const channel = await discord('/channels/' + channelId, { headers });
+  if (channel.guild_id !== guildId || channel.type !== 0) throw new Error('The configured Audit channel is not a text channel in this server.');
+  const bot = await botMemberAndRoles(guildId);
+  const overwrites = channel.permission_overwrites || [];
+  let permissions = bot.permissions;
+  const everyone = overwrites.find(x => x.id === guildId && x.type === 0);
+  if (everyone) permissions = (permissions & ~BigInt(everyone.deny || '0')) | BigInt(everyone.allow || '0');
+  const roleOverwrites = overwrites.filter(x => x.type === 0 && x.id !== guildId && (bot.member.roles || []).includes(x.id));
+  if (roleOverwrites.length) {
+    let deny = 0n, allow = 0n;
+    for (const overwrite of roleOverwrites) { deny |= BigInt(overwrite.deny || '0'); allow |= BigInt(overwrite.allow || '0'); }
+    permissions = (permissions & ~deny) | allow;
+  }
+  const memberOverwrite = overwrites.find(x => x.type === 1 && x.id === bot.member.user.id);
+  if (memberOverwrite) permissions = (permissions & ~BigInt(memberOverwrite.deny || '0')) | BigInt(memberOverwrite.allow || '0');
+  const required = (1n << 11n) | (1n << 14n);
+  if ((permissions & required) !== required) throw new Error('Pluto needs Send Messages and Embed Links permissions in #' + channel.name + '.');
   const colors = { 'User Warned': 0xFEE75C, 'Member Timed Out': 0xF1C40F, 'Member Banned': 0x721919, 'Member Kicked': 0xFFA500, 'Member Softbanned': 0x721919, 'Member Unbanned': 0x3498db };
   const embed = {
     title: record.action + ' · Case #' + record.caseId,
-    color: colors[record.action] || 0x5865F2,
+    color: colors[record.action] || 0x7654C8,
     fields: [
       { name: 'User', value: '<@' + record.targetUserId + '> (' + record.targetUserId + ')', inline: true },
       { name: 'Moderator', value: '<@' + record.moderatorId + '> (' + record.moderatorId + ')', inline: true },
       { name: 'Reason', value: String(record.reason || 'No reason provided').slice(0, 1024), inline: false },
       ...(record.duration ? [{ name: 'Duration', value: String(record.duration), inline: true }] : [])
     ],
-    footer: { text: 'Pluto Dashboard' },
+    footer: { text: 'Pluto Dashboard · Moderation' },
     timestamp: record.createdAt
   };
   await discord('/channels/' + channelId + '/messages', {
     method: 'POST',
-    headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json' },
+    headers: { ...headers, 'Content-Type': 'application/json' },
     body: JSON.stringify({ embeds: [embed], allowed_mentions: { parse: [] } })
   });
   return true;
@@ -384,11 +410,7 @@ app.post('/api/guilds/:guildId/moderation', requireSession, authorizeGuild, asyn
     const auditReason = encodeURIComponent('Dashboard action by ' + req.session.user.username + ': ' + reason);
     let caseAction;
     if (action === 'warn') {
-      const key = 'guild:' + guildId + ':warnings:' + targetId;
-      const warnings = await db.get(key, []);
-      if (!Array.isArray(warnings)) return res.status(500).json({ error: 'Warning data is unavailable.' });
-      warnings.push({ id: crypto.randomUUID(), guildId, userId: targetId, moderatorId: req.session.user.id, reason, timestamp: Date.now(), status: 'active' });
-      await db.set(key, warnings);
+      await WarningService.addWarning({ guildId, userId: targetId, moderatorId: req.session.user.id, reason, timestamp: Date.now() });
       caseAction = 'User Warned';
     } else if (action === 'timeout') {
       const until = new Date(Date.now() + duration * 60000).toISOString();
@@ -436,7 +458,7 @@ app.post('/api/guilds/:guildId/moderation', requireSession, authorizeGuild, asyn
       if (!logged) return res.status(409).json({ error: 'Action completed and case saved, but no mod-logs channel is configured. Set the Audit channel under Server settings to receive dashboard moderation logs.', case: record, actionCompleted: true });
     } catch (logError) {
       console.error('Dashboard moderation log delivery failed:', logError.message);
-      return res.status(502).json({ error: 'The Discord action and case were completed, but Pluto could not post to the configured mod-logs channel. Check that Pluto can send messages and embed links there.', case: record, actionCompleted: true });
+      return res.status(502).json({ error: 'The Discord action and case were completed, but the mod-log message failed: ' + logError.message, case: record, actionCompleted: true });
     }
     res.json({ ok: true, case: record });
   } catch (error) {
