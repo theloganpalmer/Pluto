@@ -77,17 +77,23 @@ async function discord(pathname, options) {
   if (!response.ok) throw new Error(body.message || ('Discord API error ' + response.status));
   return body;
 }
+const sessionRefreshes = new Map();
 async function freshSession(value) {
   if (value.expiresAt > Date.now() + 60000) {
     await db.set('temp:pluto_dashboard_session:' + value.id, { user: value.user, accessToken: value.accessToken, refreshToken: value.refreshToken, expiresAt: value.expiresAt }, SESSION_TTL);
     return value;
   }
+  if (sessionRefreshes.has(value.id)) return sessionRefreshes.get(value.id);
+  const refreshTask = (async () => {
   if (!value.refreshToken) throw new Error('Your Discord session expired. Please sign in again.');
   const form = new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, grant_type: 'refresh_token', refresh_token: value.refreshToken });
   const token = await discord('/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form });
   const updated = { user: value.user, accessToken: token.access_token, refreshToken: token.refresh_token || value.refreshToken, expiresAt: Date.now() + Number(token.expires_in || 604800) * 1000 };
   await db.set('temp:pluto_dashboard_session:' + value.id, updated, SESSION_TTL);
   return { id: value.id, ...updated };
+  })();
+  sessionRefreshes.set(value.id, refreshTask);
+  try { return await refreshTask; } finally { sessionRefreshes.delete(value.id); }
 }
 async function authorizedGuilds(active) {
   const userGuilds = await discord('/users/@me/guilds', { headers: { Authorization: 'Bearer ' + active.accessToken } });
@@ -418,7 +424,8 @@ app.post('/api/guilds/:guildId/moderation', requireSession, authorizeGuild, asyn
 
     const record = await saveDashboardCase(guildId, caseAction, targetId, reason, req.session.user, action === 'timeout' ? duration + ' minutes' : null);
     try {
-      await sendDashboardModLog(guildId, record);
+      const logged = await sendDashboardModLog(guildId, record);
+      if (!logged) return res.status(409).json({ error: 'Action completed and case saved, but no mod-logs channel is configured. Set the Audit channel under Server settings to receive dashboard moderation logs.', case: record, actionCompleted: true });
     } catch (logError) {
       console.error('Dashboard moderation log delivery failed:', logError.message);
       return res.status(502).json({ error: 'The Discord action and case were completed, but Pluto could not post to the configured mod-logs channel. Check that Pluto can send messages and embed links there.', case: record, actionCompleted: true });
