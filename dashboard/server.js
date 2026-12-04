@@ -343,6 +343,9 @@ app.post('/api/guilds/:guildId/moderation', requireSession, authorizeGuild, asyn
   const reason = String(req.body.reason || 'No reason provided').trim().slice(0, 500) || 'No reason provided';
   const duration = Number(req.body.duration);
   const deleteDays = 1;
+  const guildConfig = await db.get('guild:' + guildId + ':config', {}) || {};
+  const modLogChannelId = guildConfig.logging?.channels?.audit ?? guildConfig.logging?.channelId ?? guildConfig.logChannelId;
+  if (!modLogChannelId) return res.status(400).json({ error: 'Set the server’s Audit channel under Server settings before using dashboard moderation. Pluto posts every dashboard action there.' });
   const supported = ['warn', 'timeout', 'ban', 'kick', 'softban', 'unban'];
   if (!supported.includes(action)) return res.status(400).json({ error: 'Unsupported moderation action.' });
   if (!/^\d{17,20}$/.test(targetId)) return res.status(400).json({ error: 'Enter a valid Discord user ID.' });
