@@ -337,6 +337,37 @@ async function sendDashboardModLog(guildId, record) {
   return true;
 }
 
+
+app.post('/api/guilds/:guildId/logging/test', requireSession, authorizeGuild, async (req, res) => {
+  try {
+    if (!requireUserPermission(req, res, 32n, 'You need Manage Server permission to test the Audit channel.')) return;
+    const channelId = String(req.body.channelId || '').trim();
+    if (!/^\\d{17,20}$/.test(channelId)) return res.status(400).json({ error: 'Choose an Audit channel first.' });
+    const config = await db.get('guild:' + req.guild.id + ':config', {}) || {};
+    const previous = config.logging || {};
+    const previousChannel = previous.channels?.audit ?? previous.channelId ?? config.logChannelId;
+    const next = { ...config, logging: { ...previous, channels: { ...(previous.channels || {}), audit: channelId } } };
+    await db.set('guild:' + req.guild.id + ':config', next);
+    try {
+      await sendDashboardModLog(req.guild.id, {
+        action: 'Dashboard Log Test',
+        caseId: 'TEST',
+        targetUserId: req.session.user.id,
+        moderatorId: req.session.user.id,
+        reason: 'This is a test message. Dashboard moderation logs will appear in this channel.',
+        createdAt: new Date().toISOString()
+      });
+      res.json({ ok: true });
+    } catch (error) {
+      if (previousChannel !== channelId) await db.set('guild:' + req.guild.id + ':config', config);
+      throw error;
+    }
+  } catch (error) {
+    console.error('Dashboard log test failed:', error.message);
+    res.status(400).json({ error: error.message || 'Could not send a test log.' });
+  }
+});
+
 app.patch('/api/guilds/:guildId/cases/:caseId', requireSession, authorizeGuild, async (req, res) => {
   try {
     const id = Number(req.params.caseId), reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
