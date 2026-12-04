@@ -18,7 +18,7 @@ async function loadGuild(){ state.data=await api('/api/guilds/'+state.guildId+'/
 function page(name){
  state.page=name;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
  const titles={overview:'Overview',commands:'Command catalogue',moderation:'Moderation',settings:'Server settings'};
- $('#title').textContent=titles[name];$('#crumb').textContent=name.toUpperCase();render();
+ $('#title').textContent=titles[name];$('#crumb').textContent=name.toUpperCase();render();$('#content').classList.remove('page-enter');void $('#content').offsetWidth;$('#content').classList.add('page-enter');
 }
 function overview(){
  const d=state.data,recent=d.moderationCases.slice(0,6);
