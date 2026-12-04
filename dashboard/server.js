@@ -95,7 +95,10 @@ async function freshSession(value) {
   sessionRefreshes.set(value.id, refreshTask);
   try { return await refreshTask; } finally { sessionRefreshes.delete(value.id); }
 }
+const guildAuthorizationCache = new Map();
 async function authorizedGuilds(active) {
+  const cached = guildAuthorizationCache.get(active.user.id);
+  if (cached && cached.expiresAt > Date.now()) return cached.guilds;
   const userGuilds = await discord('/users/@me/guilds', { headers: { Authorization: 'Bearer ' + active.accessToken } });
   const candidates = userGuilds.filter(g => {
     const p = BigInt(g.permissions || '0');
@@ -112,7 +115,9 @@ async function authorizedGuilds(active) {
     }));
     available.push(...checked.filter(Boolean));
   }
-  return available.map(g => ({ id: g.id, name: g.name, icon: g.icon, permissions: g.permissions, owner: g.owner }));
+  const result = available.map(g => ({ id: g.id, name: g.name, icon: g.icon, permissions: g.permissions, owner: g.owner }));
+  guildAuthorizationCache.set(active.user.id, { guilds: result, expiresAt: Date.now() + 60000 });
+  return result;
 }
 async function authorizeGuild(req, res, next) {
   try {
@@ -120,7 +125,7 @@ async function authorizeGuild(req, res, next) {
     req.guild = guilds.find(g => g.id === req.params.guildId);
     if (!req.guild) return res.status(403).json({ error: 'You need Manage Server permission, and Pluto must be in that server.' });
     next();
-  } catch (error) { res.status(401).json({ error: error.message }); }
+  } catch (error) { console.error('Guild authorization lookup failed:', error.message); res.status(503).json({ error: 'Discord could not verify server access right now. Please try again in a moment.' }); }
 }
 function avatar(user) {
   if (user.avatar) return 'https://cdn.discordapp.com/avatars/' + user.id + '/' + user.avatar + '.png?size=128';
