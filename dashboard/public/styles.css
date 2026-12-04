@@ -105,3 +105,139 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .action-form input:focus,.action-form select:focus,.settings-main input:focus,.settings-main select:focus{border-color:#9c80d6;box-shadow:0 0 0 3px rgba(118,84,200,.1);outline:0}
 .shell footer{color:#92899e}
 @media(max-width:800px){.shell aside{background:#211735}.shell aside nav{background:#211735}}
+
+
+/* Pluto dashboard refresh: quiet, editorial, responsive and tactile */
+:root{
+  --bg:#f7f7fa;--panel:#fff;--line:#ece9f1;--text:#292536;--muted:#827b8e;
+  --purple:#7654c8;--purple-soft:#f2eefb;--green:#7654c8;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);font-feature-settings:"ss01" on,"cv11" on}
+.shell{background:var(--bg)}
+.shell aside{
+  width:224px;padding:28px 17px 20px;background:#fff;border-right:1px solid #eeebf2;
+  box-shadow:1px 0 0 rgba(37,25,55,.012)
+}
+.brand{font-size:20px;letter-spacing:-.8px;margin:0 0 42px;padding:0 5px}
+.brand i{width:34px;height:34px;border-radius:10px}
+.shell aside>label{font-size:9px;letter-spacing:1.35px;color:#9a93a4;margin:0 8px 10px}
+.shell aside #guild{background:#faf9fc;border:1px solid #ece8f1;border-radius:7px;padding:10px 11px;margin-bottom:30px;font-size:12px}
+.shell aside nav{gap:3px}
+.shell aside nav button{
+  position:relative;padding:11px 12px;border-radius:6px;color:#777183;font-size:12px;
+  transition:background .22s ease,color .22s ease,transform .22s cubic-bezier(.2,.8,.2,1)
+}
+.shell aside nav button:hover{background:#f7f4fc;color:#6244a8;transform:translateX(2px)}
+.shell aside nav button.active{background:#f1ecfa;color:#6244a8;box-shadow:none;font-weight:700}
+.shell aside nav button.active:before{
+  content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:2px;background:#8b6bd0
+}
+.shell aside .connected{font-size:10px;color:#8064bd;padding:12px 7px}
+.shell aside .user{border-top:1px solid #efecf3;padding:15px 4px 0}
+.shell aside .user b{color:#393244}
+.shell aside .user button{color:#887e98}
+.shell main{margin-left:224px;padding:0 46px;max-width:none;min-width:0}
+.shell main header{
+  min-height:104px;border-bottom:1px solid #ebe8f0;max-width:1240px;margin:0 auto;
+  align-items:center
+}
+.shell main header .eyebrow{font-size:9px;letter-spacing:1.45px;color:#91899d;margin-bottom:8px}
+.shell main header h1{font-size:27px;letter-spacing:-1.05px;font-weight:690}
+.header-actions{gap:8px}
+.add-server,.connect-pluto{
+  border-radius:6px;padding:10px 13px;font-size:11px;font-weight:650;
+  transition:background .2s ease,border-color .2s ease,color .2s ease,transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease
+}
+.add-server{background:#fff;border:1px solid #e8e2f0;color:#6549a8}
+.add-server:hover{background:#f7f3fc;border-color:#d6c9eb;transform:translateY(-1px)}
+.connect-pluto{background:#7654c8;color:#fff;border:1px solid #7654c8}
+.connect-pluto:hover{background:#6847b8;box-shadow:0 5px 14px rgba(105,75,177,.18);transform:translateY(-1px)}
+.live{font-size:10px;margin-left:8px;color:#8064bd}
+#content{max-width:1240px;margin:0 auto;padding:30px 0 42px;min-height:calc(100vh - 165px)}
+footer{max-width:1240px;margin:0 auto;border-color:#ebe8f0}
+.card,.panel,.command{
+  border:1px solid #ece9f1;border-radius:8px;box-shadow:0 1px 2px rgba(39,27,57,.025);
+  transition:border-color .22s ease,box-shadow .25s ease,transform .28s cubic-bezier(.2,.8,.2,1)
+}
+.card{padding:21px 22px}
+.card label{font-size:9px;letter-spacing:1.1px;color:#8b8496}
+.card strong{font-size:29px;letter-spacing:-1.1px;font-weight:680;margin:12px 0 4px}
+.panel{padding:21px 22px}
+.head{margin:30px 0 14px}
+.head h2{font-size:15px;letter-spacing:-.25px;font-weight:680}
+.head p{font-size:11px;line-height:1.55;color:#8a8394}
+.command{padding:17px 18px}
+.command:hover,.card:hover{border-color:#ddd3ed;box-shadow:0 7px 20px rgba(43,29,65,.055);transform:translateY(-2px)}
+.command b{font-size:12px;font-weight:700}
+.command p{font-size:11px;line-height:1.65;color:#817a8c}
+.tag{border-radius:4px;background:#f1ecfa;color:#674ba9;font-size:9px;font-weight:650}
+.table{font-size:11px}
+.table th{padding:12px 11px;font-size:9px;letter-spacing:.9px}
+.table td{padding:14px 11px}
+.setting{padding:16px 0}
+.setting b{font-size:12px;font-weight:650}
+.setting small{font-size:10px;line-height:1.5}
+.setting input[type=text],.setting select,.action-form input,.action-form select{
+  border-radius:6px;border-color:#e7e2ed;padding:10px 11px;font-size:11px;
+  transition:border-color .2s ease,box-shadow .2s ease,background .2s ease
+}
+button,.primary,.secondary-button,.action-button,.mini,.save button{
+  transition:background .2s ease,border-color .2s ease,color .2s ease,transform .24s cubic-bezier(.2,.8,.2,1),box-shadow .24s ease
+}
+button:active,.primary:active,.add-server:active,.connect-pluto:active,.secondary-button:active{
+  transform:scale(.975)
+}
+.action-button,.save button,.primary{border-radius:6px;background:#7654c8}
+.action-button:hover,.save button:hover,.primary:hover{
+  background:#6746b8;box-shadow:0 5px 14px rgba(105,75,177,.16);transform:translateY(-1px)
+}
+.mini{border-radius:5px}
+.mini:hover{filter:brightness(.97);transform:translateY(-1px)}
+.secondary-button{border-radius:6px}
+.search{border-radius:6px;padding:12px 14px}
+.settings-layout{grid-template-columns:168px minmax(0,1fr);gap:24px}
+.settings-index{border:0;border-radius:0;background:transparent;padding:3px 0;gap:4px}
+.settings-index a{font-size:11px;font-weight:600;padding:10px 12px;border-radius:5px}
+.settings-index a:hover{background:#f0ebfa}
+.settings-main{gap:12px}
+.settings-main .panel{padding:20px 22px}
+.settings-section-title h3{font-size:16px;letter-spacing:-.35px}
+.settings-section-title p{font-size:11px}
+.notice{border-radius:6px}
+.error-panel{border-radius:8px}
+.loader{border-width:2px}
+@keyframes pluto-enter{
+  from{opacity:0;transform:translateY(7px)}
+  to{opacity:1;transform:translateY(0)}
+}
+#content.page-enter{animation:pluto-enter .34s cubic-bezier(.2,.75,.25,1) both}
+@media(max-width:900px){
+  .shell aside{width:auto;padding:16px 18px 12px}
+  .brand{margin:0 0 15px}
+  .shell aside #guild{margin-bottom:12px}
+  .shell main{margin:0;padding:0 22px}
+  .shell main header{min-height:94px}
+  #content{padding-top:24px}
+}
+@media(max-width:650px){
+  .shell main{padding:0 15px}
+  .shell main header{align-items:flex-start;padding:19px 0;gap:14px}
+  .shell main header h1{font-size:24px}
+  .header-actions{width:100%;justify-content:flex-start;flex-wrap:wrap}
+  .live{margin-left:auto}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card{padding:15px}
+  .card strong{font-size:24px}
+  .settings-layout{grid-template-columns:1fr;gap:12px}
+  .settings-index{display:flex;flex-direction:row;overflow-x:auto;white-space:nowrap;padding:0 0 5px}
+  .settings-index a{flex:0 0 auto}
+  .settings-main .panel{padding:17px}
+  .table{min-width:650px}
+}
+@media(hover:none){
+  .command:hover,.card:hover{transform:none;box-shadow:0 1px 2px rgba(39,27,57,.025)}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
