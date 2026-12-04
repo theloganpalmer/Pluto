@@ -1,0 +1,202 @@
+import 'dotenv/config';
+import express from 'express';
+import crypto from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readdir } from 'node:fs/promises';
+import { db } from '../src/utils/database/wrapper.js';
+
+const app = express();
+const root = path.dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.PORT || 3000);
+const CLIENT_ID = process.env.CLIENT_ID;
+const CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
+const BOT_TOKEN = process.env.DISCORD_TOKEN || process.env.TOKEN;
+const SECRET = process.env.DASHBOARD_SESSION_SECRET;
+const BASE_URL = (process.env.DASHBOARD_URL || '').replace(/\/$/, '');
+const API = 'https://discord.com/api/v10';
+const COOKIE = 'pluto_dashboard_session';
+
+if (!CLIENT_ID || !CLIENT_SECRET || !BOT_TOKEN || !SECRET || SECRET.length < 32 || !BASE_URL) {
+  console.error('Missing dashboard configuration. Set CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_TOKEN, DASHBOARD_SESSION_SECRET (32+ chars), and DASHBOARD_URL.');
+  process.exit(1);
+}
+await db.initialize();
+if (!db.isAvailable()) {
+  console.error('Dashboard cannot start: PostgreSQL is unavailable.');
+  process.exit(1);
+}
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '32kb' }));
+app.use(express.static(path.join(root, 'public')));
+
+const sign = value => crypto.createHmac('sha256', SECRET).update(value).digest('base64url');
+const equal = (a, b) => { const x = Buffer.from(String(a)); const y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+function cookies(req) {
+  return Object.fromEntries((req.headers.cookie || '').split(';').map(part => {
+    const i = part.indexOf('=');
+    return i < 0 ? ['', ''] : [part.slice(0, i).trim(), decodeURIComponent(part.slice(i + 1).trim())];
+  }).filter(pair => pair[0]));
+}
+function readSessionId(req) {
+  const parts = (cookies(req)[COOKIE] || '').split('.');
+  if (parts.length !== 2 || !equal(sign(parts[0]), parts[1]) || !/^[a-f0-9]{64}$/.test(parts[0])) return null;
+  return parts[0];
+}
+function setSession(res, id) {
+  res.cookie(COOKIE, id + '.' + sign(id), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 604800000 });
+}
+async function session(req) {
+  const id = readSessionId(req);
+  if (!id) return null;
+  const data = await db.get('temp:pluto_dashboard_session:' + id, null);
+  if (!data || data.expiresAt < Date.now()) return null;
+  return { id, ...data };
+}
+async function requireSession(req, res, next) {
+  try {
+    req.session = await session(req);
+    if (!req.session) return res.status(401).json({ error: 'Please sign in with Discord.' });
+    next();
+  } catch { res.status(500).json({ error: 'Could not load your session.' }); }
+}
+async function discord(pathname, options) {
+  const response = await fetch(API + pathname, options || {});
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.message || ('Discord API error ' + response.status));
+  return body;
+}
+async function freshSession(value) {
+  if (value.expiresAt > Date.now() + 60000) return value;
+  if (!value.refreshToken) throw new Error('Your Discord session expired. Please sign in again.');
+  const form = new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, grant_type: 'refresh_token', refresh_token: value.refreshToken });
+  const token = await discord('/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form });
+  const updated = { user: value.user, accessToken: token.access_token, refreshToken: token.refresh_token || value.refreshToken, expiresAt: Date.now() + Number(token.expires_in || 604800) * 1000 };
+  await db.set('temp:pluto_dashboard_session:' + value.id, updated, 604800);
+  return { id: value.id, ...updated };
+}
+async function authorizedGuilds(value) {
+  const active = await freshSession(value);
+  const headers = { Authorization: 'Bearer ' + active.accessToken };
+  const [userGuilds, botGuilds] = await Promise.all([
+    discord('/users/@me/guilds', { headers }),
+    discord('/users/@me/guilds', { headers: { Authorization: 'Bot ' + BOT_TOKEN } })
+  ]);
+  const botIds = new Set(botGuilds.map(g => g.id));
+  return userGuilds.filter(g => {
+    const p = BigInt(g.permissions || '0');
+    return botIds.has(g.id) && (g.owner || (p & 8n) === 8n || (p & 32n) === 32n);
+  }).map(g => ({ id: g.id, name: g.name, icon: g.icon }));
+}
+async function authorizeGuild(req, res, next) {
+  try {
+    const guilds = await authorizedGuilds(req.session);
+    req.guild = guilds.find(g => g.id === req.params.guildId);
+    if (!req.guild) return res.status(403).json({ error: 'You need Manage Server permission, and Pluto must be in that server.' });
+    next();
+  } catch (error) { res.status(401).json({ error: error.message }); }
+}
+function avatar(user) {
+  if (user.avatar) return 'https://cdn.discordapp.com/avatars/' + user.id + '/' + user.avatar + '.png?size=128';
+  return 'https://cdn.discordapp.com/embed/avatars/' + (Number(BigInt(user.id) >> 22n) % 6) + '.png';
+}
+
+app.get('/auth/login', (_req, res) => {
+  const state = crypto.randomBytes(24).toString('hex');
+  res.cookie('pluto_dashboard_oauth_state', state, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 300000 });
+  const query = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: BASE_URL + '/auth/callback', response_type: 'code', scope: 'identify guilds', state });
+  res.redirect('https://discord.com/oauth2/authorize?' + query);
+});
+app.get('/auth/callback', async (req, res) => {
+  try {
+    const stateCookie = cookies(req).pluto_dashboard_oauth_state || '';
+    if (!req.query.code || !req.query.state || !equal(req.query.state, stateCookie)) return res.status(400).send('Discord sign-in could not be verified. Please try again.');
+    const form = new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, grant_type: 'authorization_code', code: String(req.query.code), redirect_uri: BASE_URL + '/auth/callback' });
+    const token = await discord('/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form });
+    const user = await discord('/users/@me', { headers: { Authorization: 'Bearer ' + token.access_token } });
+    const id = crypto.randomBytes(32).toString('hex');
+    const data = { user: { id: user.id, username: user.username, global_name: user.global_name, avatar: user.avatar }, accessToken: token.access_token, refreshToken: token.refresh_token, expiresAt: Date.now() + Number(token.expires_in || 604800) * 1000 };
+    await db.set('temp:pluto_dashboard_session:' + id, data, 604800);
+    setSession(res, id);
+    res.clearCookie('pluto_dashboard_oauth_state', { path: '/' });
+    res.redirect('/');
+  } catch (error) { console.error('Discord OAuth failed:', error.message); res.status(500).send('Discord sign-in failed. Please try again.'); }
+});
+app.post('/auth/logout', requireSession, async (req, res) => {
+  await db.delete('temp:pluto_dashboard_session:' + req.session.id);
+  res.clearCookie(COOKIE, { path: '/' });
+  res.json({ ok: true });
+});
+app.get('/api/me', requireSession, async (req, res) => {
+  try {
+    const guilds = await authorizedGuilds(req.session);
+    res.json({ user: { ...req.session.user, avatarUrl: avatar(req.session.user) }, guilds });
+  } catch (error) { res.status(401).json({ error: error.message }); }
+});
+async function commands() {
+  const directory = path.resolve(root, '../src/commands');
+  const found = [];
+  async function walk(dir) {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walk(full);
+      else if (entry.isFile() && entry.name.endsWith('.js')) {
+        try {
+          const mod = await import('file://' + full);
+          const command = mod.default || mod;
+          if (!command.data || !command.data.toJSON || command.supportServerOnly) continue;
+          const data = command.data.toJSON();
+          found.push({ name: data.name, description: data.description || '', category: path.basename(path.dirname(full)), options: (data.options || []).map(o => ({ name: o.name, description: o.description || '', options: (o.options || []).map(s => s.name) })) });
+        } catch (error) { console.warn('Command catalogue skipped ' + full + ': ' + error.message); }
+      }
+    }
+  }
+  await walk(directory);
+  return found.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+}
+let commandCache;
+app.get('/api/commands', requireSession, async (_req, res) => {
+  commandCache ||= await commands();
+  res.json({ commands: commandCache });
+});
+app.get('/api/guilds/:guildId/data', requireSession, authorizeGuild, async (req, res) => {
+  try {
+    const id = req.guild.id;
+    const values = await Promise.all([
+      db.get('guild:' + id + ':config', {}),
+      db.get('moderation_cases_list_' + id, []),
+      db.get('pluto:tickets:' + id + ':state:v1', {})
+    ]);
+    const config = values[0] || {};
+    const cases = Array.isArray(values[1]) ? values[1] : [];
+    const tickets = Object.values(values[2] && values[2].tickets || {}).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    cases.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    res.json({ guild: req.guild, config, moderationCases: cases.slice(0, 100), tickets, stats: { moderationCases: cases.length, openTickets: tickets.filter(t => t.status === 'open').length, closedTickets: tickets.filter(t => t.status === 'closed').length } });
+  } catch (error) { console.error('Dashboard data error:', error.message); res.status(500).json({ error: 'Could not load server data.' }); }
+});
+app.put('/api/guilds/:guildId/settings', requireSession, authorizeGuild, async (req, res) => {
+  try {
+    const id = req.guild.id;
+    const current = await db.get('guild:' + id + ':config', {}) || {};
+    const next = { ...current };
+    if (typeof req.body.moderationDms === 'boolean') next.moderationDms = req.body.moderationDms;
+    if (typeof req.body.prefix === 'string' && req.body.prefix.length > 0 && req.body.prefix.length <= 5 && !/\s/.test(req.body.prefix)) next.prefix = req.body.prefix;
+    if (typeof req.body.loggingEnabled === 'boolean') next.logging = { ...(current.logging || {}), enabled: req.body.loggingEnabled };
+    if (req.body.auditChannelId === null || (typeof req.body.auditChannelId === 'string' && /^\d{17,20}$/.test(req.body.auditChannelId))) {
+      const logging = next.logging || current.logging || {};
+      next.logging = { ...logging, channels: { ...(logging.channels || {}), audit: req.body.auditChannelId } };
+    }
+    await db.set('guild:' + id + ':config', next);
+    res.json({ ok: true });
+  } catch (error) { console.error('Settings save failed:', error.message); res.status(400).json({ error: 'Settings could not be saved. Please check the values.' }); }
+});
+app.get('/api/guilds/:guildId/channels', requireSession, authorizeGuild, async (req, res) => {
+  try {
+    const channels = await discord('/guilds/' + req.guild.id + '/channels', { headers: { Authorization: 'Bot ' + BOT_TOKEN } });
+    res.json({ channels: channels.filter(c => c.type === 0).map(c => ({ id: c.id, name: c.name })) });
+  } catch { res.status(502).json({ error: 'Could not load Discord channels.' }); }
+});
+app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+app.get('*', (_req, res) => res.sendFile(path.join(root, 'public', 'index.html')));
+app.listen(PORT, '0.0.0.0', () => console.log('Pluto Dashboard listening on port ' + PORT));
