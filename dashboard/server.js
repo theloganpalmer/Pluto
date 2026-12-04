@@ -30,9 +30,8 @@ if (!db.isAvailable()) {
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use((req, res, next) => {
-  if (req.headers['x-forwarded-proto'] && req.headers['x-forwarded-proto'] !== 'https') {
-    return res.redirect(308, 'https://' + req.headers.host + req.originalUrl);
-  }
+  if (req.headers['x-forwarded-proto'] && req.headers['x-forwarded-proto'] !== 'https') return res.redirect(308, 'https://' + req.headers.host + req.originalUrl);
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   next();
 });
 app.use(express.json({ limit: '32kb' }));
@@ -108,7 +107,7 @@ async function authorizedGuilds(value) {
     }));
     available.push(...checked.filter(Boolean));
   }
-  return available.map(g => ({ id: g.id, name: g.name, icon: g.icon }));
+  return available.map(g => ({ id: g.id, name: g.name, icon: g.icon, permissions: g.permissions, owner: g.owner }));
 }
 async function authorizeGuild(req, res, next) {
   try {
@@ -123,7 +122,8 @@ function avatar(user) {
   return 'https://cdn.discordapp.com/embed/avatars/' + (Number(BigInt(user.id) >> 22n) % 6) + '.png';
 }
 
-app.get('/auth/login', (_req, res) => {
+app.get('/auth/login', async (req, res) => {
+  try { const existing = await session(req); if (existing) { const active = await freshSession(existing); setSession(res, active.id); return res.redirect('/'); } } catch {}
   const state = crypto.randomBytes(24).toString('hex');
   res.cookie('pluto_dashboard_oauth_state', state, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 300000 });
   const query = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: BASE_URL + '/auth/callback', response_type: 'code', scope: 'identify guilds', state });
@@ -211,38 +211,138 @@ app.get('/api/commands', requireSession, async (_req, res) => {
 app.get('/api/guilds/:guildId/data', requireSession, authorizeGuild, async (req, res) => {
   try {
     const id = req.guild.id;
-    const values = await Promise.all([
-      db.get('guild:' + id + ':config', {}),
-      db.get('moderation_cases_list_' + id, [])
-    ]);
+    const values = await Promise.all([db.get('guild:' + id + ':config', {}), db.get('moderation_cases_list_' + id, []), db.get('guild:' + id + ':join_roles', [])]);
     const config = values[0] || {};
     const cases = Array.isArray(values[1]) ? values[1] : [];
+    const joinRoles = Array.isArray(values[2]) ? values[2] : [];
     cases.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    res.json({ guild: req.guild, config, moderationCases: cases.slice(0, 100), stats: { moderationCases: cases.length } });
+    res.json({ guild: req.guild, config, joinRoles, moderationCases: cases.slice(0, 100), stats: { moderationCases: cases.length } });
   } catch (error) { console.error('Dashboard data error:', error.message); res.status(500).json({ error: 'Could not load server data.' }); }
 });
 app.put('/api/guilds/:guildId/settings', requireSession, authorizeGuild, async (req, res) => {
   try {
-    const id = req.guild.id;
-    const current = await db.get('guild:' + id + ':config', {}) || {};
-    const next = { ...current };
-    if (typeof req.body.moderationDms === 'boolean') next.moderationDms = req.body.moderationDms;
-    if (typeof req.body.prefix === 'string' && req.body.prefix.length > 0 && req.body.prefix.length <= 5 && !/\s/.test(req.body.prefix)) next.prefix = req.body.prefix;
-    if (typeof req.body.loggingEnabled === 'boolean') next.logging = { ...(current.logging || {}), enabled: req.body.loggingEnabled };
-    if (req.body.auditChannelId === null || (typeof req.body.auditChannelId === 'string' && /^\d{17,20}$/.test(req.body.auditChannelId))) {
-      const logging = next.logging || current.logging || {};
-      next.logging = { ...logging, channels: { ...(logging.channels || {}), audit: req.body.auditChannelId } };
-    }
+    const id = req.guild.id, current = await db.get('guild:' + id + ':config', {}) || {}, next = { ...current }, body = req.body || {};
+    if (typeof body.moderationDms === 'boolean') next.moderationDms = body.moderationDms;
+    if (typeof body.prefix === 'string' && body.prefix.length > 0 && body.prefix.length <= 5 && !/\s/.test(body.prefix) && !body.prefix.startsWith('/')) next.prefix = body.prefix;
+    if (typeof body.loggingEnabled === 'boolean') next.logging = { ...(current.logging || {}), enabled: body.loggingEnabled };
+    if (body.auditChannelId === null || (typeof body.auditChannelId === 'string' && /^\d{17,20}$/.test(body.auditChannelId))) next.logging = { ...(next.logging || current.logging || {}), channels: { ...((next.logging || current.logging || {}).channels || {}), audit: body.auditChannelId } };
+    if (body.modRole === null || (typeof body.modRole === 'string' && /^\d{17,20}$/.test(body.modRole))) next.modRole = body.modRole;
+    if (Array.isArray(body.managerRoles) && body.managerRoles.length <= 30 && body.managerRoles.every(x => typeof x === 'string' && /^\d{17,20}$/.test(x))) next.managerRoles = [...new Set(body.managerRoles)];
+    for (const field of ['welcomeChannel','autoRole','reportChannelId','birthdayChannelId']) if (body[field] === null || (typeof body[field] === 'string' && /^\d{17,20}$/.test(body[field]))) next[field] = body[field];
+    if (typeof body.welcomeMessage === 'string' && body.welcomeMessage.length <= 1800) next.welcomeMessage = body.welcomeMessage;
     await db.set('guild:' + id + ':config', next);
-    res.json({ ok: true });
+    res.json({ ok: true, config: next });
   } catch (error) { console.error('Settings save failed:', error.message); res.status(400).json({ error: 'Settings could not be saved. Please check the values.' }); }
 });
+
 app.get('/api/guilds/:guildId/channels', requireSession, authorizeGuild, async (req, res) => {
   try {
     const channels = await discord('/guilds/' + req.guild.id + '/channels', { headers: { Authorization: 'Bot ' + BOT_TOKEN } });
     res.json({ channels: channels.filter(c => c.type === 0).map(c => ({ id: c.id, name: c.name })) });
   } catch { res.status(502).json({ error: 'Could not load Discord channels.' }); }
 });
+
+app.get('/api/guilds/:guildId/roles', requireSession, authorizeGuild, async (req, res) => {
+  try { const roles = await discord('/guilds/' + req.guild.id + '/roles', { headers: { Authorization: 'Bot ' + BOT_TOKEN } }); res.json({ roles: roles.filter(r => !r.managed && r.name !== '@everyone').sort((a,b) => b.position-a.position).map(r => ({ id:r.id, name:r.name, position:r.position })) }); }
+  catch { res.status(502).json({ error: 'Could not load server roles.' }); }
+});
+function hasPermission(value, bit) { try { return (BigInt(value || '0') & BigInt(bit)) === BigInt(bit); } catch { return false; } }
+function requireUserPermission(req, res, bit, message) {
+  if (req.guild.owner || hasPermission(req.guild.permissions, bit) || hasPermission(req.guild.permissions, 8n)) return true;
+  res.status(403).json({ error: message }); return false;
+}
+async function botMemberAndRoles(guildId) {
+  const botUser = await discord('/users/@me', { headers: { Authorization: 'Bot ' + BOT_TOKEN } });
+  const [member, roles] = await Promise.all([
+    discord('/guilds/' + guildId + '/members/' + botUser.id, { headers: { Authorization: 'Bot ' + BOT_TOKEN } }),
+    discord('/guilds/' + guildId + '/roles', { headers: { Authorization: 'Bot ' + BOT_TOKEN } })
+  ]);
+  const roleMap = new Map(roles.map(r => [r.id, r]));
+  const top = (member.roles || []).map(id => roleMap.get(id)).filter(Boolean).sort((a,b)=>b.position-a.position)[0];
+  let permissions = 0n;
+  for (const role of roles) if (role.id === guildId || (member.roles || []).includes(role.id)) permissions |= BigInt(role.permissions || '0');
+  return { member, topPosition: top?.position || 0, permissions };
+}
+async function topPosition(guildId, member) {
+  const roles = await discord('/guilds/' + guildId + '/roles', { headers: { Authorization: 'Bot ' + BOT_TOKEN } }), map = new Map(roles.map(r => [r.id,r]));
+  return (member.roles || []).map(id => map.get(id)).filter(Boolean).sort((a,b)=>b.position-a.position)[0]?.position || 0;
+}
+async function saveDashboardCase(guildId, action, targetUserId, reason, moderator, duration) {
+  const caseId = await db.increment('moderation_cases_' + guildId, 1);
+  const record = { caseId, action, target: 'User ' + targetUserId + ' (' + targetUserId + ')', executor: (moderator.global_name || moderator.username) + ' (' + moderator.id + ')', reason: reason || 'No reason provided', targetUserId, moderatorId: moderator.id, ...(duration ? { duration } : {}), createdAt: new Date().toISOString(), metadata: { userId: targetUserId, moderatorId: moderator.id, source: 'dashboard' } };
+  await db.set('moderation_case_' + guildId + '_' + caseId, record);
+  const key = 'moderation_cases_list_' + guildId, list = await db.get(key, []);
+  await db.set(key, (Array.isArray(list) ? [...list, record] : [record]).slice(-1000));
+  return record;
+}
+app.patch('/api/guilds/:guildId/cases/:caseId', requireSession, authorizeGuild, async (req, res) => {
+  try {
+    const id = Number(req.params.caseId), reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+    if (!Number.isInteger(id) || id < 1 || !reason || reason.length > 500) return res.status(400).json({ error: 'Enter a valid reason (1 to 500 characters).' });
+    const key = 'moderation_case_' + req.guild.id + '_' + id, existing = await db.get(key, null);
+    if (!existing) return res.status(404).json({ error: 'That case could not be found.' });
+    const updated = { ...existing, reason, updatedAt: new Date().toISOString(), reasonUpdatedBy: req.session.user.id };
+    await db.set(key, updated);
+    const listKey = 'moderation_cases_list_' + req.guild.id, list = await db.get(listKey, []);
+    if (Array.isArray(list)) await db.set(listKey, list.map(c => Number(c.caseId) === id ? updated : c));
+    res.json({ ok: true, case: updated });
+  } catch (error) { console.error('Case edit failed:', error.message); res.status(500).json({ error: 'Could not update this case.' }); }
+});
+app.delete('/api/guilds/:guildId/cases/:caseId', requireSession, authorizeGuild, async (req, res) => {
+  try {
+    const id = Number(req.params.caseId);
+    if (!Number.isInteger(id) || id < 1) return res.status(400).json({ error: 'Invalid case number.' });
+    const key = 'moderation_case_' + req.guild.id + '_' + id;
+    if (!await db.get(key, null)) return res.status(404).json({ error: 'That case could not be found.' });
+    await db.delete(key);
+    const listKey = 'moderation_cases_list_' + req.guild.id, list = await db.get(listKey, []);
+    if (Array.isArray(list)) await db.set(listKey, list.filter(c => Number(c.caseId) !== id));
+    res.json({ ok: true });
+  } catch (error) { console.error('Case delete failed:', error.message); res.status(500).json({ error: 'Could not delete this case.' }); }
+});
+app.post('/api/guilds/:guildId/moderation', requireSession, authorizeGuild, async (req, res) => {
+  const guildId = req.guild.id, action = String(req.body.action || ''), targetId = String(req.body.targetUserId || '').trim(), reason = String(req.body.reason || 'No reason provided').trim().slice(0,500), duration = Number(req.body.duration || 10);
+  if (!/^\d{17,20}$/.test(targetId)) return res.status(400).json({ error: 'Enter a valid Discord user ID.' });
+  if (!['warn','ban','timeout'].includes(action)) return res.status(400).json({ error: 'Unsupported moderation action.' });
+  const permission = action === 'ban' ? 4n : 1099511627776n;
+  if (!requireUserPermission(req,res,permission,action === 'ban' ? 'You need Ban Members.' : 'You need Moderate Members.')) return;
+  if (action === 'timeout' && (!Number.isInteger(duration) || duration < 1 || duration > 40320)) return res.status(400).json({ error: 'Timeout duration must be between 1 minute and 28 days.' });
+  try {
+    const bot = await botMemberAndRoles(guildId), botPermission = action === 'ban' ? 4n : 1099511627776n;
+    if ((bot.permissions & botPermission) !== botPermission) return res.status(403).json({ error: 'Pluto is missing the required Discord permission.' });
+    const targetMember = await discord('/guilds/' + guildId + '/members/' + targetId, { headers: { Authorization: 'Bot ' + BOT_TOKEN } }).catch(() => null);
+    if (action !== 'ban' && !targetMember) return res.status(404).json({ error: 'That user must be a member of this server.' });
+    if (targetMember && await topPosition(guildId,targetMember) >= bot.topPosition) return res.status(403).json({ error: 'Pluto’s highest role must be above the target member’s highest role.' });
+    const auditReason = encodeURIComponent('Dashboard action by ' + req.session.user.username + ': ' + reason);
+    if (action === 'warn') {
+      if (!targetMember) return res.status(404).json({ error: 'That user must be a member of this server.' });
+      const key = 'guild:' + guildId + ':warnings:' + targetId, warnings = await db.get(key, []);
+      if (!Array.isArray(warnings)) return res.status(500).json({ error: 'Warning data is unavailable.' });
+      const warning = { id: crypto.randomUUID(), guildId, userId: targetId, moderatorId: req.session.user.id, reason, timestamp: Date.now(), status: 'active' };
+      await db.set(key, [...warnings.filter(w => w && w.status !== 'deleted'), warning]);
+    } else if (action === 'ban') {
+      await discord('/guilds/' + guildId + '/bans/' + targetId, { method:'PUT', headers:{ Authorization:'Bot ' + BOT_TOKEN, 'Content-Type':'application/json', 'X-Audit-Log-Reason':auditReason }, body:JSON.stringify({ delete_message_seconds:0 }) });
+    } else {
+      const until = new Date(Date.now() + duration*60000).toISOString();
+      await discord('/guilds/' + guildId + '/members/' + targetId, { method:'PATCH', headers:{ Authorization:'Bot ' + BOT_TOKEN, 'Content-Type':'application/json', 'X-Audit-Log-Reason':auditReason }, body:JSON.stringify({ communication_disabled_until:until }) });
+    }
+    const record = await saveDashboardCase(guildId, action === 'warn' ? 'User Warned' : action === 'ban' ? 'Member Banned' : 'Member Timed Out', targetId, reason, req.session.user, action === 'timeout' ? duration + ' minutes' : null);
+    res.json({ ok:true, case:record });
+  } catch (error) { console.error('Dashboard moderation action failed:', error.message); res.status(400).json({ error:error.message || 'Moderation action failed.' }); }
+});
+app.get('/api/guilds/:guildId/joinroles', requireSession, authorizeGuild, async (req,res) => {
+  try { res.json({ roleIds: await db.get('guild:' + req.guild.id + ':join_roles', []) || [] }); }
+  catch { res.status(500).json({ error:'Could not load join roles.' }); }
+});
+app.put('/api/guilds/:guildId/joinroles', requireSession, authorizeGuild, async (req,res) => {
+  try {
+    const ids = Array.isArray(req.body.roleIds) ? [...new Set(req.body.roleIds)] : [];
+    if (ids.length > 30 || ids.some(id => typeof id !== 'string' || !/^\d{17,20}$/.test(id))) return res.status(400).json({ error:'Invalid join-role list.' });
+    await db.set('guild:' + req.guild.id + ':join_roles', ids);
+    res.json({ ok:true, roleIds:ids });
+  } catch { res.status(500).json({ error:'Could not save join roles.' }); }
+});
+
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 app.get(/.*/, (_req, res) => res.sendFile(path.join(root, 'public', 'index.html')));
 app.listen(PORT, '0.0.0.0', () => console.log('Pluto Dashboard listening on port ' + PORT));
