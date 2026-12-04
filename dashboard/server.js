@@ -308,11 +308,18 @@ app.post('/api/guilds/:guildId/moderation', requireSession, authorizeGuild, asyn
   if (!requireUserPermission(req,res,permission,action === 'ban' ? 'You need Ban Members.' : 'You need Moderate Members.')) return;
   if (action === 'timeout' && (!Number.isInteger(duration) || duration < 1 || duration > 40320)) return res.status(400).json({ error: 'Timeout duration must be between 1 minute and 28 days.' });
   try {
-    const bot = await botMemberAndRoles(guildId), botPermission = action === 'ban' ? 4n : 1099511627776n;
+    const bot = await botMemberAndRoles(guildId), botPermission = action === 'ban' ? 4n : action === 'timeout' ? 1099511627776n : 0n;
     if ((bot.permissions & botPermission) !== botPermission) return res.status(403).json({ error: 'Pluto is missing the required Discord permission.' });
     const targetMember = await discord('/guilds/' + guildId + '/members/' + targetId, { headers: { Authorization: 'Bot ' + BOT_TOKEN } }).catch(() => null);
     if (action !== 'ban' && !targetMember) return res.status(404).json({ error: 'That user must be a member of this server.' });
-    if (targetMember && await topPosition(guildId,targetMember) >= bot.topPosition) return res.status(403).json({ error: 'Pluto’s highest role must be above the target member’s highest role.' });
+    if (targetMember) {
+      const targetTop = await topPosition(guildId,targetMember);
+      if (targetTop >= bot.topPosition) return res.status(403).json({ error: 'Pluto’s highest role must be above the target member’s highest role.' });
+      if (!req.guild.owner) {
+        const actorMember = await discord('/guilds/' + guildId + '/members/' + req.session.user.id, { headers: { Authorization: 'Bot ' + BOT_TOKEN } }).catch(() => null);
+        if (!actorMember || await topPosition(guildId,actorMember) <= targetTop) return res.status(403).json({ error: 'Your highest role must be above the target member’s highest role.' });
+      }
+    }
     const auditReason = encodeURIComponent('Dashboard action by ' + req.session.user.username + ': ' + reason);
     if (action === 'warn') {
       if (!targetMember) return res.status(404).json({ error: 'That user must be a member of this server.' });
