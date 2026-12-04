@@ -75,3 +75,7 @@ nav button.active,nav button:hover{background:#f0ebfa;color:#6543b6}
 .error-panel h3{margin:0 0 8px}
 .error-panel p{color:#777184;line-height:1.55}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid rgba(118,84,200,.25);outline-offset:2px}
+
+.secondary-button{background:#fff;color:#7654c8;border:1px solid #ded6ee;border-radius:7px;padding:10px 15px;font-weight:650;cursor:pointer}
+.secondary-button:hover{background:#f6f2fc}
+.save{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
