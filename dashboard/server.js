@@ -211,12 +211,13 @@ app.get('/api/commands', requireSession, async (_req, res) => {
 app.get('/api/guilds/:guildId/data', requireSession, authorizeGuild, async (req, res) => {
   try {
     const id = req.guild.id;
-    const values = await Promise.all([db.get('guild:' + id + ':config', {}), db.get('moderation_cases_list_' + id, []), db.get('guild:' + id + ':join_roles', [])]);
+    const values = await Promise.all([db.get('guild:' + id + ':config', {}), db.get('moderation_cases_list_' + id, []), db.get('guild:' + id + ':join_roles', []), db.get('guild:' + id + ':welcome', {})]);
     const config = values[0] || {};
     const cases = Array.isArray(values[1]) ? values[1] : [];
     const joinRoles = Array.isArray(values[2]) ? values[2] : [];
+    const welcome = values[3] && typeof values[3] === 'object' ? values[3] : {};
     cases.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    res.json({ guild: req.guild, config, joinRoles, moderationCases: cases.slice(0, 100), stats: { moderationCases: cases.length } });
+    res.json({ guild: req.guild, config, joinRoles, welcome, moderationCases: cases.slice(0, 100), stats: { moderationCases: cases.length } });
   } catch (error) { console.error('Dashboard data error:', error.message); res.status(500).json({ error: 'Could not load server data.' }); }
 });
 app.put('/api/guilds/:guildId/settings', requireSession, authorizeGuild, async (req, res) => {
@@ -336,6 +337,24 @@ app.post('/api/guilds/:guildId/moderation', requireSession, authorizeGuild, asyn
     const record = await saveDashboardCase(guildId, action === 'warn' ? 'User Warned' : action === 'ban' ? 'Member Banned' : 'Member Timed Out', targetId, reason, req.session.user, action === 'timeout' ? duration + ' minutes' : null);
     res.json({ ok:true, case:record });
   } catch (error) { console.error('Dashboard moderation action failed:', error.message); res.status(400).json({ error:error.message || 'Moderation action failed.' }); }
+});
+app.put('/api/guilds/:guildId/welcome', requireSession, authorizeGuild, async (req,res) => {
+  try {
+    const key = 'guild:' + req.guild.id + ':welcome', current = await db.get(key,{}) || {}, next = { ...current }, body = req.body || {};
+    for (const field of ['enabled','welcomePing','goodbyeEnabled','goodbyePing']) if (typeof body[field] === 'boolean') next[field] = body[field];
+    for (const field of ['channelId','goodbyeChannelId']) if (body[field] === null || (typeof body[field] === 'string' && /^\d{17,20}$/.test(body[field]))) next[field] = body[field];
+    for (const field of ['welcomeMessage','leaveMessage']) if (typeof body[field] === 'string' && body[field].length <= 2000) next[field] = body[field];
+    if (body.welcomeImage === null || typeof body.welcomeImage === 'string') {
+      if (typeof body.welcomeImage === 'string' && body.welcomeImage) {
+        const url = new URL(body.welcomeImage);
+        if (!['http:','https:'].includes(url.protocol)) return res.status(400).json({error:'Welcome image must be an HTTP or HTTPS URL.'});
+      }
+      next.welcomeImage = body.welcomeImage;
+    }
+    if (body.roleIds === null || (Array.isArray(body.roleIds) && body.roleIds.length <= 1 && body.roleIds.every(id => typeof id === 'string' && /^\d{17,20}$/.test(id)))) next.roleIds = body.roleIds || [];
+    await db.set(key,next);
+    res.json({ok:true,welcome:next});
+  } catch(error) { res.status(400).json({error:'Could not save welcome configuration. Check the values and try again.'}); }
 });
 app.get('/api/guilds/:guildId/joinroles', requireSession, authorizeGuild, async (req,res) => {
   try { res.json({ roleIds: await db.get('guild:' + req.guild.id + ':join_roles', []) || [] }); }
