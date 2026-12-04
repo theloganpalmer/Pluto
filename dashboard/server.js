@@ -262,7 +262,7 @@ async function botMemberAndRoles(guildId) {
   const top = (member.roles || []).map(id => roleMap.get(id)).filter(Boolean).sort((a,b)=>b.position-a.position)[0];
   let permissions = 0n;
   for (const role of roles) if (role.id === guildId || (member.roles || []).includes(role.id)) permissions |= BigInt(role.permissions || '0');
-  return { member, topPosition: top?.position || 0, permissions };
+  return { member, roles, topPosition: top?.position || 0, permissions };
 }
 async function topPosition(guildId, member) {
   const roles = await discord('/guilds/' + guildId + '/roles', { headers: { Authorization: 'Bot ' + BOT_TOKEN } }), map = new Map(roles.map(r => [r.id,r]));
@@ -364,6 +364,14 @@ app.put('/api/guilds/:guildId/joinroles', requireSession, authorizeGuild, async 
   try {
     const ids = Array.isArray(req.body.roleIds) ? [...new Set(req.body.roleIds)] : [];
     if (ids.length > 30 || ids.some(id => typeof id !== 'string' || !/^\d{17,20}$/.test(id))) return res.status(400).json({ error:'Invalid join-role list.' });
+    if (!requireUserPermission(req,res,268435456n,'You need Manage Roles to configure join roles.')) return;
+    const bot = await botMemberAndRoles(req.guild.id);
+    if ((bot.permissions & 268435456n) !== 268435456n) return res.status(403).json({error:'Pluto needs Manage Roles to assign join roles.'});
+    const allowedRoles = new Map(bot.roles.map(role => [role.id,role]));
+    for (const id of ids) {
+      const role = allowedRoles.get(id);
+      if (!role || role.managed || role.position >= bot.topPosition) return res.status(400).json({error:'Choose only roles below Pluto’s highest role.'});
+    }
     await db.set('guild:' + req.guild.id + ':join_roles', ids);
     res.json({ ok:true, roleIds:ids });
   } catch { res.status(500).json({ error:'Could not save join roles.' }); }
