@@ -351,7 +351,14 @@ app.put('/api/guilds/:guildId/welcome', requireSession, authorizeGuild, async (r
       }
       next.welcomeImage = body.welcomeImage;
     }
-    if (body.roleIds === null || (Array.isArray(body.roleIds) && body.roleIds.length <= 1 && body.roleIds.every(id => typeof id === 'string' && /^\d{17,20}$/.test(id)))) next.roleIds = body.roleIds || [];
+    if (body.roleIds === null || (Array.isArray(body.roleIds) && body.roleIds.length <= 1 && body.roleIds.every(id => typeof id === 'string' && /^\d{17,20}$/.test(id)))) {
+      const ids = body.roleIds || [];
+      if (ids.length) {
+        const bot = await botMemberAndRoles(req.guild.id), role = bot.roles.find(r => r.id === ids[0]);
+        if ((bot.permissions & 268435456n) !== 268435456n || !role || role.managed || role.position >= bot.topPosition) return res.status(400).json({error:'Pluto must have Manage Roles and the selected role must be below its highest role.'});
+      }
+      next.roleIds = ids;
+    }
     await db.set(key,next);
     res.json({ok:true,welcome:next});
   } catch(error) { res.status(400).json({error:'Could not save welcome configuration. Check the values and try again.'}); }
