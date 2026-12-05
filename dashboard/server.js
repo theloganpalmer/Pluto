@@ -141,8 +141,11 @@ function avatar(user) {
 }
 
 app.get('/auth/login', async (req, res) => {
-  try { const existing = await session(req); if (existing) { const active = await freshSession(existing); setSession(res, active.id); return res.redirect('/'); } } catch {}
+  const requestedReturn = String(req.query.returnTo || '/');
+  const returnTo = requestedReturn.startsWith('/') && !requestedReturn.startsWith('//') ? requestedReturn : '/';
+  try { const existing = await session(req); if (existing) { const active = await freshSession(existing); setSession(res, active.id); return res.redirect(returnTo); } } catch {}
   const state = crypto.randomBytes(24).toString('hex');
+  res.cookie('pluto_dashboard_return', returnTo, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 300000 });
   res.cookie('pluto_dashboard_oauth_state', state, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 300000 });
   const query = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: BASE_URL + '/auth/callback', response_type: 'code', scope: 'identify guilds', state });
   res.redirect('https://discord.com/oauth2/authorize?' + query);
@@ -159,7 +162,9 @@ app.get('/auth/callback', async (req, res) => {
     await db.set('temp:pluto_dashboard_session:' + id, data, SESSION_TTL);
     setSession(res, id);
     res.clearCookie('pluto_dashboard_oauth_state', { path: '/' });
-    res.redirect('/');
+    const destination = cookies(req).pluto_dashboard_return || '/';
+    res.clearCookie('pluto_dashboard_return', { path: '/' });
+    res.redirect(destination);
   } catch (error) { console.error('Discord OAuth failed:', error.message); res.status(500).send('Discord sign-in failed. Please try again.'); }
 });
 app.post('/auth/logout', requireSession, async (req, res) => {
