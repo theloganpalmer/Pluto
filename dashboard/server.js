@@ -622,6 +622,97 @@ app.put('/api/guilds/:guildId/joinroles', requireSession, authorizeGuild, async 
   } catch { res.status(500).json({ error:'Could not save join roles.' }); }
 });
 
+
+const SUPPORT_FORUM_ID = '1578616501080952854';
+const SUPPORT_ROLE_ID = '1578165025325973586';
+const SUPPORT_TRANSCRIPT_ID = '1578170286090747996';
+let supportChannelCache = null;
+async function supportChannels() {
+  if (supportChannelCache && supportChannelCache.expiresAt > Date.now()) return supportChannelCache.value;
+  const [forum, transcript] = await Promise.all([
+    discord('/channels/' + SUPPORT_FORUM_ID, { headers: { Authorization: 'Bot ' + BOT_TOKEN } }),
+    discord('/channels/' + SUPPORT_TRANSCRIPT_ID, { headers: { Authorization: 'Bot ' + BOT_TOKEN } })
+  ]);
+  if (forum.type !== 15 || forum.guild_id !== transcript.guild_id) throw new Error('Pluto support channels are not configured in the same support server.');
+  const roles = await discord('/guilds/' + forum.guild_id + '/roles', { headers: { Authorization: 'Bot ' + BOT_TOKEN } });
+  if (!roles.some(role => role.id === SUPPORT_ROLE_ID)) throw new Error('The configured Pluto support staff role was not found in the official support server.');
+  const value = { forum, transcript, guildId: forum.guild_id };
+  supportChannelCache = { value, expiresAt: Date.now() + 5 * 60 * 1000 };
+  return value;
+}
+function supportTicketKey(id) { return 'pluto:website_support:ticket:' + id; }
+function supportIndexKey(userId) { return 'pluto:website_support:user:' + userId; }
+async function ownedSupportTicket(userId, id) {
+  const ticket = await db.get(supportTicketKey(id), null);
+  return ticket && ticket.userId === userId ? ticket : null;
+}
+app.get('/support', (_req, res) => res.sendFile(path.join(root, 'public', 'support.html')));
+app.get('/api/support/tickets', requireSession, async (req, res) => {
+  try {
+    await supportChannels();
+    const ids = await db.get(supportIndexKey(req.session.user.id), []);
+    const tickets = [];
+    for (const id of ids || []) {
+      const ticket = await db.get(supportTicketKey(id), null);
+      if (ticket && ticket.userId === req.session.user.id) tickets.push({ id: ticket.id, title: ticket.username, userId: ticket.userId, status: ticket.status, createdAt: ticket.createdAt, updatedAt: ticket.updatedAt, messages: ticket.messages || [] });
+    }
+    tickets.sort((a,b) => b.updatedAt-a.updatedAt);
+    res.json({ tickets });
+  } catch (error) { console.error('Website support load failed:', error.message); res.status(503).json({ error: 'Pluto Support is temporarily unavailable.' }); }
+});
+app.post('/api/support/tickets', requireSession, async (req, res) => {
+  try {
+    const { forum } = await supportChannels();
+    const firstMessage = String(req.body?.message || '').trim().slice(0, 3000);
+    if (firstMessage.length < 3) return res.status(400).json({ error: 'Please enter a little more detail before opening a ticket.' });
+    const ids = await db.get(supportIndexKey(req.session.user.id), []);
+    for (const id of ids || []) {
+      const existing = await db.get(supportTicketKey(id), null);
+      if (existing?.status === 'open') return res.status(409).json({ error: 'You already have an open support conversation.', ticketId: id });
+    }
+    const id = crypto.randomUUID();
+    const username = String(req.session.user.username || 'Discord user').slice(0, 80);
+    const ticket = { id, userId: req.session.user.id, username, threadId: null, status: 'open', createdAt: Date.now(), updatedAt: Date.now(), messages: [{ id: crypto.randomUUID(), authorId: req.session.user.id, author: username, content: firstMessage, createdAt: Date.now(), visibility: 'public' }] };
+    const created = await discord('/channels/' + forum.id + '/threads', { method: 'POST', headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: username, message: { content: '<@&' + SUPPORT_ROLE_ID + '> **New website support request**', allowed_mentions: { parse: [], roles: [SUPPORT_ROLE_ID] }, embeds: [{ title: 'Website Support Ticket', color: 0x8666cb, fields: [{ name: 'Ticket ID', value: id }, { name: 'Discord user', value: username + ' (' + req.session.user.id + ')' }, { name: 'Status', value: 'Open' }, { name: 'Website conversation', value: BASE_URL + '/support' }, ], description: firstMessage, footer: { text: 'Reply in this forum thread to respond to the user. Use ?mesage or ?message for staff-only notes.' }, timestamp: new Date().toISOString() }] } }) });
+    ticket.threadId = created.id;
+    await db.set('pluto:website_support:thread:' + created.id, id);
+    await db.set(supportTicketKey(id), ticket);
+    await db.set(supportIndexKey(req.session.user.id), [...new Set([...(ids || []), id])]);
+    res.status(201).json({ ticket: { id, status: 'open', messages: ticket.messages } });
+  } catch (error) { console.error('Website support ticket creation failed:', error.message); res.status(502).json({ error: 'Pluto could not open your support ticket. Please try again.' }); }
+});
+app.post('/api/support/tickets/:id/messages', requireSession, async (req, res) => {
+  try {
+    const ticket = await ownedSupportTicket(req.session.user.id, req.params.id);
+    if (!ticket) return res.status(404).json({ error: 'Support ticket not found.' });
+    if (ticket.status !== 'open') return res.status(409).json({ error: 'This ticket is closed. Reopen it to continue.' });
+    const content = String(req.body?.message || '').trim().slice(0, 3000);
+    if (!content) return res.status(400).json({ error: 'Message cannot be empty.' });
+    const sent = await discord('/channels/' + ticket.threadId + '/messages', { method: 'POST', headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ content: '**' + ticket.username.replace(/[*_~`]/g, '') + '**\n' + content, allowed_mentions: { parse: [] } }) });
+    const message = { id: sent.id, authorId: ticket.userId, author: ticket.username, content, createdAt: Date.now(), visibility: 'public' };
+    ticket.messages.push(message); ticket.updatedAt = Date.now();
+    await db.set(supportTicketKey(ticket.id), ticket);
+    res.json({ message });
+  } catch (error) { console.error('Website support message failed:', error.message); res.status(502).json({ error: 'Your message could not be sent. Please try again.' }); }
+});
+app.post('/api/support/tickets/:id/close', requireSession, async (req, res) => {
+  try {
+    const ticket = await ownedSupportTicket(req.session.user.id, req.params.id);
+    if (!ticket) return res.status(404).json({ error: 'Support ticket not found.' });
+    if (ticket.status === 'closed') return res.json({ ok: true });
+    const channels = await supportChannels();
+    const transcript = 'PLUTO WEBSITE SUPPORT TRANSCRIPT\nTicket: ' + ticket.id + '\nUser: ' + ticket.username + ' (' + ticket.userId + ')\nStatus: Closed\n\n' + (ticket.messages || []).map(m => '[' + new Date(m.createdAt).toISOString() + '] ' + m.author + ': ' + m.content).join('\n');
+    const form = new FormData();
+    form.append('payload_json', JSON.stringify({ content: '**Website support ticket closed** · ' + ticket.username + ' · `' + ticket.id + '`' }));
+    form.append('files[0]', new Blob([transcript], { type: 'text/plain' }), 'pluto-support-' + ticket.id + '.txt');
+    const transcriptResponse = await fetch(API + '/channels/' + channels.transcript.id + '/messages', { method: 'POST', headers: { Authorization: 'Bot ' + BOT_TOKEN }, body: form });
+    if (!transcriptResponse.ok) throw new Error('Discord could not deliver the support transcript (' + transcriptResponse.status + ').');
+    await discord('/channels/' + ticket.threadId, { method: 'PATCH', headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ archived: true, locked: true }) });
+    ticket.status = 'closed'; ticket.updatedAt = Date.now(); await db.set(supportTicketKey(ticket.id), ticket);
+    res.json({ ok: true });
+  } catch (error) { console.error('Website support close failed:', error.message); res.status(502).json({ error: 'Could not close this ticket yet.' }); }
+});
+
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 app.get(/.*/, (_req, res) => res.sendFile(path.join(root, 'public', 'index.html')));
 app.listen(PORT, '0.0.0.0', () => console.log('Pluto Dashboard listening on port ' + PORT));

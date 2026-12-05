@@ -1,0 +1,22 @@
+name: Website support chat validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'dashboard/server.js'
+      - 'dashboard/public/support.*'
+      - 'src/events/messageCreate.js'
+      - '.github/workflows/support-chat-validation.yml'
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: |
+          node --check dashboard/server.js
+          node --check dashboard/public/support.js
+          node --check src/events/messageCreate.js

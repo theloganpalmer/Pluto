@@ -17,7 +17,45 @@ export default {
   name: Events.MessageCreate,
   async execute(message, client) {
     try {
-      if (message.author.bot || !message.guild) return;
+      if (!message.guild) return;
+      // Website support forum bridge: staff replies are mirrored to the ticket owner's private website chat.
+      if (message.channel?.isThread?.() && message.channel.parentId === '1578616501080952854' && !message.author.bot) {
+        const supportMember = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
+        const staff = supportMember?.roles?.cache?.has('1578165025325973586');
+        if (staff) {
+          const body = String(message.content || '').trim();
+          const ticketId = await client.db.get('pluto:website_support:thread:' + message.channel.id, null);
+          const key = ticketId ? 'pluto:website_support:ticket:' + ticketId : null;
+          const ticket = key ? await client.db.get(key, null) : null;
+          if (/^\?(?:mesage|message)\b/i.test(body)) return; // Internal staff-only note: never sync to the website.
+          if (ticket && /^\?close\b/i.test(body)) {
+            const transcript = 'PLUTO WEBSITE SUPPORT TRANSCRIPT\nTicket: ' + ticket.id + '\nUser: ' + ticket.username + ' (' + ticket.userId + ')\nStatus: Closed\n\n' + (ticket.messages || []).map(m => '[' + new Date(m.createdAt).toISOString() + '] ' + m.author + ': ' + m.content).join('\n');
+            const transcriptChannel = await client.channels.fetch('1578170286090747996');
+            if (!transcriptChannel || transcriptChannel.guildId !== message.guild.id) throw new Error('The support transcript channel is not in the official support server.');
+            await transcriptChannel.send({ content: '**Website support ticket closed** · ' + ticket.username + ' · Ticket ID: ' + ticket.id, files: [{ attachment: Buffer.from(transcript, 'utf8'), name: 'pluto-support-' + ticket.id + '.txt' }] });
+            ticket.status = 'closed'; ticket.updatedAt = Date.now();
+            await client.db.set(key, ticket);
+            await message.channel.send('This website support ticket has been closed. The transcript was saved in the support transcript channel.');
+            await message.channel.setLocked(true, 'Website support ticket closed by staff');
+            await message.channel.setArchived(true, 'Website support ticket closed by staff');
+            return;
+          }
+          if (ticket && /^\?reopen\b/i.test(body)) {
+            ticket.status = 'open'; ticket.updatedAt = Date.now();
+            await client.db.set(key, ticket);
+            await message.channel.send('This website support ticket has been reopened.');
+            return;
+          }
+          if (ticket && ticket.status === 'open' && body) {
+            ticket.messages ||= [];
+            ticket.messages.push({ id: message.id, authorId: message.author.id, author: supportMember?.displayName || message.author.username, content: body.slice(0, 3000), createdAt: message.createdTimestamp || Date.now(), visibility: 'public' });
+            ticket.updatedAt = Date.now();
+            await client.db.set(key, ticket);
+          }
+        }
+        return;
+      }
+      if (message.author.bot) return;
 
       // AFK state is scoped to this guild and automatically clears when the member speaks.
       try {
@@ -37,7 +75,7 @@ export default {
         const mentionedAfk = message.mentions.users.filter(user => afkStatuses[user.id]);
         if (mentionedAfk.size) {
           const notices = mentionedAfk.map(user => `**${user.username}** is AFK: ${afkStatuses[user.id].reason || 'AFK'}`);
-          await message.reply({ content: notices.join('\\n') }).catch(() => {});
+          await message.reply({ content: notices.join('\n') }).catch(() => {});
         }
       } catch (afkError) {
         logger.warn('Could not process Pluto AFK state:', afkError.message);
