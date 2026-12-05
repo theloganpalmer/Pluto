@@ -23,7 +23,7 @@ export default {
         const staff = message.member?.roles?.cache?.has('1578165025325973586');
         if (staff) {
           const body = String(message.content || '').trim();
-          if (/^\\?(?:mesage|message)\\b/i.test(body)) return; // Internal staff-only note: never sync to the website.
+          if (/^\?(?:mesage|message)\b/i.test(body)) return; // Internal staff-only note: never sync to the website.
           const ticketId = await client.db.get('pluto:website_support:thread:' + message.channel.id, null);
           if (ticketId && body) {
             const key = 'pluto:website_support:ticket:' + ticketId;
