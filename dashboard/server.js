@@ -294,6 +294,47 @@ async function saveDashboardCase(guildId, action, targetUserId, reason, moderato
   await db.set(key, (Array.isArray(list) ? [...list, record] : [record]).slice(-1000));
   return record;
 }
+async function sendModerationDM(guild, record) {
+  const headers = { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json' };
+  const userChannel = await discord('/users/@me/channels', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ recipient_id: record.targetUserId })
+  });
+  const actionLabels = {
+    'User Warned': 'Warning',
+    'Member Timed Out': 'Timeout',
+    'Member Banned': 'Ban',
+    'Member Kicked': 'Kick',
+    'Member Softbanned': 'Softban',
+    'Member Unbanned': 'Unban'
+  };
+  const fields = [
+    { name: 'Server', value: String(guild.name || 'Unknown server').slice(0, 1024), inline: false },
+    { name: 'Action', value: actionLabels[record.action] || record.action, inline: true },
+    { name: 'Moderator', value: '<@' + record.moderatorId + '>', inline: true },
+    { name: 'Reason', value: String(record.reason || 'No reason provided').slice(0, 1024), inline: false },
+    { name: 'Case', value: '#' + record.caseId, inline: true }
+  ];
+  if (record.duration) fields.push({ name: 'Duration', value: String(record.duration), inline: true });
+  await discord('/channels/' + userChannel.id + '/messages', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      embeds: [{
+        title: 'A moderation action was taken in a server',
+        description: 'Pluto is notifying you that a moderator took an action involving your account.',
+        color: 0x7654C8,
+        fields,
+        footer: { text: 'Pluto · Moderation notice' },
+        timestamp: record.createdAt
+      }],
+      allowed_mentions: { parse: [], users: [record.moderatorId] }
+    })
+  });
+  return true;
+}
+
 async function sendDashboardModLog(guildId, record) {
   const config = await db.get('guild:' + guildId + ':config', {}) || {};
   const channelId = config.logging?.channels?.audit ?? config.logging?.channelId ?? config.logChannelId;
@@ -491,7 +532,16 @@ app.post('/api/guilds/:guildId/moderation', requireSession, authorizeGuild, asyn
       console.error('Dashboard moderation log delivery failed:', logError.message);
       return res.status(502).json({ error: 'The Discord action and case were completed, but the mod-log message failed: ' + logError.message, case: record, actionCompleted: true });
     }
-    res.json({ ok: true, case: record });
+    let dmSent = false;
+    if (guildConfig.moderationDms !== false) {
+      try {
+        await sendModerationDM(req.guild, record);
+        dmSent = true;
+      } catch (dmError) {
+        console.warn('Moderation DM could not be delivered to ' + targetId + ': ' + dmError.message);
+      }
+    }
+    res.json({ ok: true, case: record, dmSent });
   } catch (error) {
     console.error('Dashboard moderation action failed:', error.message);
     res.status(400).json({ error: error.message || 'Moderation action failed.' });
