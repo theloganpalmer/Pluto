@@ -475,16 +475,17 @@ app.post('/api/guilds/:guildId/moderation', requireSession, authorizeGuild, asyn
   if (!supported.includes(action)) return res.status(400).json({ error: 'Unsupported moderation action.' });
   if (!/^\d{17,20}$/.test(targetId)) return res.status(400).json({ error: 'Enter a valid Discord user ID.' });
 
-  const permission = action === 'kick' ? 2n : ['ban', 'softban', 'unban'].includes(action) ? 4n : 1099511627776n;
+  // Warnings are handled by Pluto's own warning system and do not require a Discord moderation permission.
+  const permission = action === 'warn' ? 0n : action === 'kick' ? 2n : ['ban', 'softban', 'unban'].includes(action) ? 4n : 1099511627776n;
   const permissionLabel = action === 'kick' ? 'Kick Members' : ['ban', 'softban', 'unban'].includes(action) ? 'Ban Members' : 'Moderate Members';
-  if (!requireUserPermission(req, res, permission, 'You need ' + permissionLabel + ' permission.')) return;
+  if (permission !== 0n && !requireUserPermission(req, res, permission, 'You need ' + permissionLabel + ' permission.')) return;
   if (action === 'timeout' && (!Number.isInteger(duration) || duration < 1 || duration > 40320)) {
     return res.status(400).json({ error: 'Timeout duration must be between 1 minute and 28 days.' });
   }
 
   try {
     const bot = await botMemberAndRoles(guildId);
-    if ((bot.permissions & permission) !== permission) return res.status(403).json({ error: 'Pluto is missing the required Discord permission.' });
+    if (permission !== 0n && (bot.permissions & permission) !== permission) return res.status(403).json({ error: 'Pluto is missing the required Discord permission.' });
 
     const targetMember = await discord('/guilds/' + guildId + '/members/' + targetId, {
       headers: { Authorization: 'Bot ' + BOT_TOKEN }
@@ -493,7 +494,8 @@ app.post('/api/guilds/:guildId/moderation', requireSession, authorizeGuild, asyn
       return res.status(404).json({ error: 'That user must be a member of this server.' });
     }
 
-    if (targetMember) {
+    // Role hierarchy is relevant to Discord moderation actions, not Pluto-managed warnings.
+    if (targetMember && action !== 'warn') {
       const targetTop = await topPosition(guildId, targetMember);
       if (targetTop >= bot.topPosition) return res.status(403).json({ error: 'Pluto’s highest role must be above the target member’s highest role.' });
       if (!req.guild.owner) {
