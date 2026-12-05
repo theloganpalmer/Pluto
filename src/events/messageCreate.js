@@ -23,17 +23,32 @@ export default {
         const staff = message.member?.roles?.cache?.has('1578165025325973586');
         if (staff) {
           const body = String(message.content || '').trim();
-          if (/^\?(?:mesage|message)\b/i.test(body)) return; // Internal staff-only note: never sync to the website.
           const ticketId = await client.db.get('pluto:website_support:thread:' + message.channel.id, null);
-          if (ticketId && body) {
-            const key = 'pluto:website_support:ticket:' + ticketId;
-            const ticket = await client.db.get(key, null);
-            if (ticket && ticket.status === 'open') {
-              ticket.messages ||= [];
-              ticket.messages.push({ id: message.id, authorId: message.author.id, author: message.member?.displayName || message.author.username, content: body.slice(0, 3000), createdAt: message.createdTimestamp || Date.now(), visibility: 'public' });
-              ticket.updatedAt = Date.now();
-              await client.db.set(key, ticket);
-            }
+          const key = ticketId ? 'pluto:website_support:ticket:' + ticketId : null;
+          const ticket = key ? await client.db.get(key, null) : null;
+          if (/^\?(?:mesage|message)\b/i.test(body)) return; // Internal staff-only note: never sync to the website.
+          if (ticket && /^\?close\b/i.test(body)) {
+            const transcript = 'PLUTO WEBSITE SUPPORT TRANSCRIPT\\nTicket: ' + ticket.id + '\\nUser: ' + ticket.username + ' (' + ticket.userId + ')\\nStatus: Closed\\n\\n' + (ticket.messages || []).map(m => '[' + new Date(m.createdAt).toISOString() + '] ' + m.author + ': ' + m.content).join('\\n');
+            const transcriptChannel = await client.channels.fetch('1578170286090747996');
+            await transcriptChannel.send({ content: '**Website support ticket closed** · ' + ticket.username + ' · \`' + ticket.id + '\`', files: [{ attachment: Buffer.from(transcript, 'utf8'), name: 'pluto-support-' + ticket.id + '.txt' }] });
+            ticket.status = 'closed'; ticket.updatedAt = Date.now();
+            await client.db.set(key, ticket);
+            await message.channel.send('This website support ticket has been closed. The transcript was saved in the support transcript channel.');
+            await message.channel.setLocked(true, 'Website support ticket closed by staff');
+            await message.channel.setArchived(true, 'Website support ticket closed by staff');
+            return;
+          }
+          if (ticket && /^\?reopen\b/i.test(body)) {
+            ticket.status = 'open'; ticket.updatedAt = Date.now();
+            await client.db.set(key, ticket);
+            await message.channel.send('This website support ticket has been reopened.');
+            return;
+          }
+          if (ticket && ticket.status === 'open' && body) {
+            ticket.messages ||= [];
+            ticket.messages.push({ id: message.id, authorId: message.author.id, author: message.member?.displayName || message.author.username, content: body.slice(0, 3000), createdAt: message.createdTimestamp || Date.now(), visibility: 'public' });
+            ticket.updatedAt = Date.now();
+            await client.db.set(key, ticket);
           }
         }
         return;
