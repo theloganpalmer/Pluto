@@ -28,7 +28,7 @@ export default {
           const key = ticketId ? 'pluto:website_support:ticket:' + ticketId : null;
           const ticket = key ? await client.db.get(key, null) : null;
           if (/^\?(?:mesage|message)\b/i.test(body)) return; // Internal staff-only note: never sync to the website.
-          if (ticket && /^\?close\b/i.test(body)) {
+          if (ticket && /^(?:\?|!)close\b/i.test(body)) {
             const transcript = 'PLUTO WEBSITE SUPPORT TRANSCRIPT\nTicket: ' + ticket.id + '\nUser: ' + ticket.username + ' (' + ticket.userId + ')\nStatus: Closed\n\n' + (ticket.messages || []).map(m => '[' + new Date(m.createdAt).toISOString() + '] ' + m.author + ': ' + m.content).join('\n');
             const transcriptChannel = await client.channels.fetch('1578170286090747996');
             if (!transcriptChannel || transcriptChannel.guildId !== message.guild.id) throw new Error('The support transcript channel is not in the official support server.');
