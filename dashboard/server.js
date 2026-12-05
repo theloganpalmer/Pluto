@@ -142,7 +142,7 @@ function avatar(user) {
 
 app.get('/auth/login', async (req, res) => {
   const requestedReturn = String(req.query.returnTo || '/');
-  const returnTo = requestedReturn.startsWith('/') && !requestedReturn.startsWith('//') ? requestedReturn : '/';
+  const returnTo = requestedReturn === '/support' ? '/support' : '/';
   try { const existing = await session(req); if (existing) { const active = await freshSession(existing); setSession(res, active.id); return res.redirect(returnTo); } } catch {}
   const state = crypto.randomBytes(24).toString('hex');
   res.cookie('pluto_dashboard_return', returnTo, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 300000 });
