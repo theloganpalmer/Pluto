@@ -632,6 +632,8 @@ async function supportChannels() {
     discord('/channels/' + SUPPORT_TRANSCRIPT_ID, { headers: { Authorization: 'Bot ' + BOT_TOKEN } })
   ]);
   if (forum.type !== 15 || forum.guild_id !== transcript.guild_id) throw new Error('Pluto support channels are not configured in the same support server.');
+  const roles = await discord('/guilds/' + forum.guild_id + '/roles', { headers: { Authorization: 'Bot ' + BOT_TOKEN } });
+  if (!roles.some(role => role.id === SUPPORT_ROLE_ID)) throw new Error('The configured Pluto support staff role was not found in the official support server.');
   return { forum, transcript, guildId: forum.guild_id };
 }
 function supportTicketKey(id) { return 'pluto:website_support:ticket:' + id; }
@@ -648,7 +650,7 @@ app.get('/api/support/tickets', requireSession, async (req, res) => {
     const tickets = [];
     for (const id of ids || []) {
       const ticket = await db.get(supportTicketKey(id), null);
-      if (ticket && ticket.userId === req.session.user.id) tickets.push({ id: ticket.id, title: ticket.title, status: ticket.status, createdAt: ticket.createdAt, updatedAt: ticket.updatedAt, messages: ticket.messages || [] });
+      if (ticket && ticket.userId === req.session.user.id) tickets.push({ id: ticket.id, title: ticket.username, userId: ticket.userId, status: ticket.status, createdAt: ticket.createdAt, updatedAt: ticket.updatedAt, messages: ticket.messages || [] });
     }
     tickets.sort((a,b) => b.updatedAt-a.updatedAt);
     res.json({ tickets });
@@ -695,8 +697,12 @@ app.post('/api/support/tickets/:id/close', requireSession, async (req, res) => {
     if (!ticket) return res.status(404).json({ error: 'Support ticket not found.' });
     if (ticket.status === 'closed') return res.json({ ok: true });
     const channels = await supportChannels();
-    const transcript = (ticket.messages || []).map(m => '[' + new Date(m.createdAt).toISOString() + '] ' + m.author + ': ' + m.content).join('\n').slice(0, 17000);
-    await discord('/channels/' + channels.transcript.id + '/messages', { method: 'POST', headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ embeds: [{ title: 'Website Support Transcript', color: 0x8666cb, description: ('Ticket: ' + ticket.id + '\nUser: ' + ticket.username + ' (' + ticket.userId + ')\nStatus: Closed\n\n' + transcript).slice(0, 4000), timestamp: new Date().toISOString() }] }) });
+    const transcript = 'PLUTO WEBSITE SUPPORT TRANSCRIPT\nTicket: ' + ticket.id + '\nUser: ' + ticket.username + ' (' + ticket.userId + ')\nStatus: Closed\n\n' + (ticket.messages || []).map(m => '[' + new Date(m.createdAt).toISOString() + '] ' + m.author + ': ' + m.content).join('\n');
+    const form = new FormData();
+    form.append('payload_json', JSON.stringify({ content: '**Website support ticket closed** · ' + ticket.username + ' · `' + ticket.id + '`' }));
+    form.append('files[0]', new Blob([transcript], { type: 'text/plain' }), 'pluto-support-' + ticket.id + '.txt');
+    const transcriptResponse = await fetch(API + '/channels/' + channels.transcript.id + '/messages', { method: 'POST', headers: { Authorization: 'Bot ' + BOT_TOKEN }, body: form });
+    if (!transcriptResponse.ok) throw new Error('Discord could not deliver the support transcript (' + transcriptResponse.status + ').');
     await discord('/channels/' + ticket.threadId, { method: 'PATCH', headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ archived: true, locked: true }) });
     ticket.status = 'closed'; ticket.updatedAt = Date.now(); await db.set(supportTicketKey(ticket.id), ticket);
     res.json({ ok: true });
