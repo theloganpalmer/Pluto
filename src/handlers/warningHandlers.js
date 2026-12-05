@@ -137,7 +137,7 @@ async function warningDeleteModalHandler(interaction, client) {
     });
 
     await interaction.editReply({
-      embeds: [successEmbed('✅ Warning Deleted', `Warning #${warningNumber} for **${targetName}** has been deleted.\n\n**Case:** #${caseId}\n**Reason was:** ${(warningToDelete.reason || 'No reason provided').substring(0, 100)}`)]
+      embeds: [successEmbed('✅ Warning Deleted', `Warning #${warningNumber} for **${targetName}** has been deleted.\n\n**Case:** #${caseId}\n**Reason was:** ${(warningToDelete.reason || 'No reason provided').substring(0, 100)}\n\n${dmSent ? 'The member was notified by DM.' : 'A DM could not be delivered (their DMs may be closed, or moderation DMs may be disabled).'}`)]
     });
   } catch (error) {
     logger.error('Warning delete modal handler error:', error);
@@ -190,7 +190,7 @@ async function warningClearConfirmModalHandler(interaction, client) {
     logger.info(`[MODERATION] All warnings cleared for ${targetUserId} in ${guildId} by ${interaction.user.id}`);
 
     await interaction.editReply({
-      embeds: [successEmbed('✅ Warnings Cleared', `All warnings for **${targetName}** have been cleared. **${count}** warning(s) removed.\n**Case:** #${caseId}`)]
+      embeds: [successEmbed('✅ Warnings Cleared', `All warnings for **${targetName}** have been cleared. **${count}** warning(s) removed.\n**Case:** #${caseId}\n\n${dmSent ? 'The member was notified by DM.' : count > 0 ? 'A DM could not be delivered (their DMs may be closed, or moderation DMs may be disabled).' : 'No notification was sent because there were no warnings to clear.'}`)]
     });
   } catch (error) {
     logger.error('Warning clear confirm modal handler error:', error);
