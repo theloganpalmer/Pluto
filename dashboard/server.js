@@ -626,7 +626,9 @@ app.put('/api/guilds/:guildId/joinroles', requireSession, authorizeGuild, async 
 const SUPPORT_FORUM_ID = '1578616501080952854';
 const SUPPORT_ROLE_ID = '1578165025325973586';
 const SUPPORT_TRANSCRIPT_ID = '1578170286090747996';
+let supportChannelCache = null;
 async function supportChannels() {
+  if (supportChannelCache && supportChannelCache.expiresAt > Date.now()) return supportChannelCache.value;
   const [forum, transcript] = await Promise.all([
     discord('/channels/' + SUPPORT_FORUM_ID, { headers: { Authorization: 'Bot ' + BOT_TOKEN } }),
     discord('/channels/' + SUPPORT_TRANSCRIPT_ID, { headers: { Authorization: 'Bot ' + BOT_TOKEN } })
@@ -634,7 +636,9 @@ async function supportChannels() {
   if (forum.type !== 15 || forum.guild_id !== transcript.guild_id) throw new Error('Pluto support channels are not configured in the same support server.');
   const roles = await discord('/guilds/' + forum.guild_id + '/roles', { headers: { Authorization: 'Bot ' + BOT_TOKEN } });
   if (!roles.some(role => role.id === SUPPORT_ROLE_ID)) throw new Error('The configured Pluto support staff role was not found in the official support server.');
-  return { forum, transcript, guildId: forum.guild_id };
+  const value = { forum, transcript, guildId: forum.guild_id };
+  supportChannelCache = { value, expiresAt: Date.now() + 5 * 60 * 1000 };
+  return value;
 }
 function supportTicketKey(id) { return 'pluto:website_support:ticket:' + id; }
 function supportIndexKey(userId) { return 'pluto:website_support:user:' + userId; }
@@ -667,7 +671,7 @@ app.post('/api/support/tickets', requireSession, async (req, res) => {
       if (existing?.status === 'open') return res.status(409).json({ error: 'You already have an open support conversation.', ticketId: id });
     }
     const id = crypto.randomUUID();
-    const username = String(req.session.user.global_name || req.session.user.username || 'Discord user').slice(0, 80);
+    const username = String(req.session.user.username || 'Discord user').slice(0, 80);
     const ticket = { id, userId: req.session.user.id, username, threadId: null, status: 'open', createdAt: Date.now(), updatedAt: Date.now(), messages: [{ id: crypto.randomUUID(), authorId: req.session.user.id, author: username, content: firstMessage, createdAt: Date.now(), visibility: 'public' }] };
     const created = await discord('/channels/' + forum.id + '/threads', { method: 'POST', headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: username, message: { content: '<@&' + SUPPORT_ROLE_ID + '> **New website support request**', allowed_mentions: { parse: [], roles: [SUPPORT_ROLE_ID] }, embeds: [{ title: 'Website Support Ticket', color: 0x8666cb, fields: [{ name: 'Ticket ID', value: id }, { name: 'Discord user', value: username + ' (' + req.session.user.id + ')' }, { name: 'Status', value: 'Open' }, { name: 'Website conversation', value: BASE_URL + '/support' }, { name: 'Opening message', value: firstMessage.slice(0, 1024) }], footer: { text: 'Reply in this forum thread to respond to the user. Use ?mesage or ?message for staff-only notes.' }, timestamp: new Date().toISOString() }] } }) });
     ticket.threadId = created.id;
