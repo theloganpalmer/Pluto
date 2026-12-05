@@ -17,7 +17,28 @@ export default {
   name: Events.MessageCreate,
   async execute(message, client) {
     try {
-      if (message.author.bot || !message.guild) return;
+      if (!message.guild) return;
+      // Website support forum bridge: staff replies are mirrored to the ticket owner's private website chat.
+      if (message.channel?.isThread?.() && message.channel.parentId === '1578616501080952854' && !message.author.bot) {
+        const staff = message.member?.roles?.cache?.has('1578165025325973586');
+        if (staff) {
+          const body = String(message.content || '').trim();
+          if (/^\\?(?:mesage|message)\\b/i.test(body)) return; // Internal staff-only note: never sync to the website.
+          const ticketId = await client.db.get('pluto:website_support:thread:' + message.channel.id, null);
+          if (ticketId && body) {
+            const key = 'pluto:website_support:ticket:' + ticketId;
+            const ticket = await client.db.get(key, null);
+            if (ticket && ticket.status === 'open') {
+              ticket.messages ||= [];
+              ticket.messages.push({ id: message.id, authorId: message.author.id, author: message.member?.displayName || message.author.username, content: body.slice(0, 3000), createdAt: message.createdTimestamp || Date.now(), visibility: 'public' });
+              ticket.updatedAt = Date.now();
+              await client.db.set(key, ticket);
+            }
+          }
+        }
+        return;
+      }
+      if (message.author.bot) return;
 
       // AFK state is scoped to this guild and automatically clears when the member speaks.
       try {
