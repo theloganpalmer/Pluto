@@ -4,6 +4,7 @@ import { WarningService } from '../services/moderation/warningService.js';
 import { logModerationAction } from '../utils/moderation.js';
 import { InteractionHelper } from '../utils/interactionHelper.js';
 import { logger } from '../utils/logger.js';
+import { sendModerationNotice } from '../services/moderation/moderationService.js';
 
 import { replyUserError, ErrorTypes } from '../utils/errorHandler.js';
 function targetNameForLog(userId) { return `User ${userId}`; }
@@ -120,6 +121,14 @@ async function warningDeleteModalHandler(interaction, client) {
 
     const targetUser = await client.users.fetch(targetUserId).catch(() => null);
     const targetName = targetUser ? targetUser.username : 'the user';
+    const dmSent = targetUser ? await sendModerationNotice({
+      user: targetUser,
+      guild: interaction.guild,
+      moderator: interaction.user,
+      action: 'Warning Deleted',
+      reason: `Warning #${warningNumber} was deleted. Original reason: ${warningToDelete.reason || 'No reason provided'}`,
+      caseId,
+    }) : false;
 
     logger.info(`[MODERATION] Warning deleted for ${targetUserId} in ${guildId} by ${interaction.user.id}`, {
       warningId: warningToDelete.id,
@@ -169,6 +178,14 @@ async function warningClearConfirmModalHandler(interaction, client) {
 
     const targetUser = await client.users.fetch(targetUserId).catch(() => null);
     const targetName = targetUser ? targetUser.username : 'the user';
+    const dmSent = count > 0 && targetUser ? await sendModerationNotice({
+      user: targetUser,
+      guild: interaction.guild,
+      moderator: interaction.user,
+      action: 'Warnings Cleared',
+      reason: `All ${count} warning(s) were cleared from your record.`,
+      caseId,
+    }) : false;
 
     logger.info(`[MODERATION] All warnings cleared for ${targetUserId} in ${guildId} by ${interaction.user.id}`);
 
