@@ -1,6 +1,7 @@
 import { SlashCommandBuilder, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, MessageFlags } from 'discord.js';
 import { createEmbed, successEmbed } from '../../utils/embeds.js';
 import { getModerationCases, updateModerationCaseReason, logEvent } from '../../utils/moderation.js';
+import { sendModerationNotice } from '../../services/moderation/moderationService.js';
 import { logger } from '../../utils/logger.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 import { replyUserError, ErrorTypes } from '../../utils/errorHandler.js';
@@ -96,8 +97,25 @@ export default {
                     },
                 });
 
+                let dmSent = false;
+                if (updated.case?.targetUserId) {
+                    try {
+                        const target = await client.users.fetch(updated.case.targetUserId);
+                        dmSent = await sendModerationNotice({
+                            user: target,
+                            guild: interaction.guild,
+                            moderator: interaction.user,
+                            action: 'Case Reason Updated',
+                            reason: `The reason for case #${caseIdToEdit} was updated to: ${newReason.trim()}`,
+                            caseId: caseIdToEdit,
+                        });
+                    } catch (dmError) {
+                        logger.warn('Could not deliver case update DM', { caseId: caseIdToEdit, userId: updated.case.targetUserId, error: dmError.message });
+                    }
+                }
+
                 return await InteractionHelper.safeEditReply(interaction, {
-                    embeds: [successEmbed('Case Reason Updated', `Reason for case **#${caseIdToEdit}** has been updated.\n\n**New reason:** ${newReason.trim()}`)],
+                    embeds: [successEmbed('Case Reason Updated', `Reason for case **#${caseIdToEdit}** has been updated.${dmSent ? '\\n\\nThe affected member was notified by DM.' : '\\n\\nThe case was updated, but a DM could not be delivered.'}\n\n**New reason:** ${newReason.trim()}`)],
                 });
             }
 
