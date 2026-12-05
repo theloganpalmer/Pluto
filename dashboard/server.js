@@ -295,6 +295,8 @@ async function saveDashboardCase(guildId, action, targetUserId, reason, moderato
   return record;
 }
 async function sendModerationDM(guild, record) {
+  const guildConfig = await db.get('guild:' + guild.id + ':config', {}) || {};
+  if (guildConfig.moderationDms === false) return false;
   const headers = { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json' };
   const userChannel = await discord('/users/@me/channels', {
     method: 'POST',
