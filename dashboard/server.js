@@ -419,7 +419,19 @@ app.patch('/api/guilds/:guildId/cases/:caseId', requireSession, authorizeGuild, 
     await db.set(key, updated);
     const listKey = 'moderation_cases_list_' + req.guild.id, list = await db.get(listKey, []);
     if (Array.isArray(list)) await db.set(listKey, list.map(c => Number(c.caseId) === id ? updated : c));
-    res.json({ ok: true, case: updated });
+    let dmSent = false;
+    if (updated.targetUserId) {
+      try {
+        dmSent = await sendModerationDM(req.guild, {
+          ...updated,
+          action: 'Case Reason Updated',
+          reason: 'The reason for case #' + id + ' was updated to: ' + reason,
+          moderatorId: req.session.user.id,
+          createdAt: updated.updatedAt
+        });
+      } catch (dmError) { console.warn('Case update DM could not be delivered:', dmError.message); }
+    }
+    res.json({ ok: true, case: updated, dmSent });
   } catch (error) { console.error('Case edit failed:', error.message); res.status(500).json({ error: 'Could not update this case.' }); }
 });
 app.delete('/api/guilds/:guildId/cases/:caseId', requireSession, authorizeGuild, async (req, res) => {
@@ -427,11 +439,24 @@ app.delete('/api/guilds/:guildId/cases/:caseId', requireSession, authorizeGuild,
     const id = Number(req.params.caseId);
     if (!Number.isInteger(id) || id < 1) return res.status(400).json({ error: 'Invalid case number.' });
     const key = 'moderation_case_' + req.guild.id + '_' + id;
-    if (!await db.get(key, null)) return res.status(404).json({ error: 'That case could not be found.' });
+    const existing = await db.get(key, null);
+    if (!existing) return res.status(404).json({ error: 'That case could not be found.' });
     await db.delete(key);
     const listKey = 'moderation_cases_list_' + req.guild.id, list = await db.get(listKey, []);
     if (Array.isArray(list)) await db.set(listKey, list.filter(c => Number(c.caseId) !== id));
-    res.json({ ok: true });
+    let dmSent = false;
+    if (existing.targetUserId) {
+      try {
+        dmSent = await sendModerationDM(req.guild, {
+          ...existing,
+          action: 'Case Deleted',
+          reason: 'Case #' + id + ' (' + existing.action + ') was deleted from the server moderation records.',
+          moderatorId: req.session.user.id,
+          createdAt: new Date().toISOString()
+        });
+      } catch (dmError) { console.warn('Case deletion DM could not be delivered:', dmError.message); }
+    }
+    res.json({ ok: true, dmSent });
   } catch (error) { console.error('Case delete failed:', error.message); res.status(500).json({ error: 'Could not delete this case.' }); }
 });
 app.post('/api/guilds/:guildId/moderation', requireSession, authorizeGuild, async (req, res) => {
