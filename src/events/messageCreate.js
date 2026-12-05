@@ -20,7 +20,8 @@ export default {
       if (!message.guild) return;
       // Website support forum bridge: staff replies are mirrored to the ticket owner's private website chat.
       if (message.channel?.isThread?.() && message.channel.parentId === '1578616501080952854' && !message.author.bot) {
-        const staff = message.member?.roles?.cache?.has('1578165025325973586');
+        const supportMember = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
+        const staff = supportMember?.roles?.cache?.has('1578165025325973586');
         if (staff) {
           const body = String(message.content || '').trim();
           const ticketId = await client.db.get('pluto:website_support:thread:' + message.channel.id, null);
@@ -30,7 +31,8 @@ export default {
           if (ticket && /^\?close\b/i.test(body)) {
             const transcript = 'PLUTO WEBSITE SUPPORT TRANSCRIPT\nTicket: ' + ticket.id + '\nUser: ' + ticket.username + ' (' + ticket.userId + ')\nStatus: Closed\n\n' + (ticket.messages || []).map(m => '[' + new Date(m.createdAt).toISOString() + '] ' + m.author + ': ' + m.content).join('\n');
             const transcriptChannel = await client.channels.fetch('1578170286090747996');
-            await transcriptChannel.send({ content: '**Website support ticket closed** · ' + ticket.username + ' · \`' + ticket.id + '\`', files: [{ attachment: Buffer.from(transcript, 'utf8'), name: 'pluto-support-' + ticket.id + '.txt' }] });
+            if (!transcriptChannel || transcriptChannel.guildId !== message.guild.id) throw new Error('The support transcript channel is not in the official support server.');
+            await transcriptChannel.send({ content: '**Website support ticket closed** · ' + ticket.username + ' · Ticket ID: ' + ticket.id, files: [{ attachment: Buffer.from(transcript, 'utf8'), name: 'pluto-support-' + ticket.id + '.txt' }] });
             ticket.status = 'closed'; ticket.updatedAt = Date.now();
             await client.db.set(key, ticket);
             await message.channel.send('This website support ticket has been closed. The transcript was saved in the support transcript channel.');
@@ -46,7 +48,7 @@ export default {
           }
           if (ticket && ticket.status === 'open' && body) {
             ticket.messages ||= [];
-            ticket.messages.push({ id: message.id, authorId: message.author.id, author: message.member?.displayName || message.author.username, content: body.slice(0, 3000), createdAt: message.createdTimestamp || Date.now(), visibility: 'public' });
+            ticket.messages.push({ id: message.id, authorId: message.author.id, author: supportMember?.displayName || message.author.username, content: body.slice(0, 3000), createdAt: message.createdTimestamp || Date.now(), visibility: 'public' });
             ticket.updatedAt = Date.now();
             await client.db.set(key, ticket);
           }
