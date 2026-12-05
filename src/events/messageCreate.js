@@ -28,7 +28,7 @@ export default {
           const ticket = key ? await client.db.get(key, null) : null;
           if (/^\?(?:mesage|message)\b/i.test(body)) return; // Internal staff-only note: never sync to the website.
           if (ticket && /^\?close\b/i.test(body)) {
-            const transcript = 'PLUTO WEBSITE SUPPORT TRANSCRIPT\\nTicket: ' + ticket.id + '\\nUser: ' + ticket.username + ' (' + ticket.userId + ')\\nStatus: Closed\\n\\n' + (ticket.messages || []).map(m => '[' + new Date(m.createdAt).toISOString() + '] ' + m.author + ': ' + m.content).join('\\n');
+            const transcript = 'PLUTO WEBSITE SUPPORT TRANSCRIPT\nTicket: ' + ticket.id + '\nUser: ' + ticket.username + ' (' + ticket.userId + ')\nStatus: Closed\n\n' + (ticket.messages || []).map(m => '[' + new Date(m.createdAt).toISOString() + '] ' + m.author + ': ' + m.content).join('\n');
             const transcriptChannel = await client.channels.fetch('1578170286090747996');
             await transcriptChannel.send({ content: '**Website support ticket closed** · ' + ticket.username + ' · \`' + ticket.id + '\`', files: [{ attachment: Buffer.from(transcript, 'utf8'), name: 'pluto-support-' + ticket.id + '.txt' }] });
             ticket.status = 'closed'; ticket.updatedAt = Date.now();
@@ -73,7 +73,7 @@ export default {
         const mentionedAfk = message.mentions.users.filter(user => afkStatuses[user.id]);
         if (mentionedAfk.size) {
           const notices = mentionedAfk.map(user => `**${user.username}** is AFK: ${afkStatuses[user.id].reason || 'AFK'}`);
-          await message.reply({ content: notices.join('\\n') }).catch(() => {});
+          await message.reply({ content: notices.join('\n') }).catch(() => {});
         }
       } catch (afkError) {
         logger.warn('Could not process Pluto AFK state:', afkError.message);
