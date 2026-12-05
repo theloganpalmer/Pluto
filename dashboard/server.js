@@ -669,6 +669,7 @@ app.post('/api/support/tickets', requireSession, async (req, res) => {
     const ticket = { id, userId: req.session.user.id, username, threadId: null, status: 'open', createdAt: Date.now(), updatedAt: Date.now(), messages: [{ id: crypto.randomUUID(), authorId: req.session.user.id, author: username, content: firstMessage, createdAt: Date.now(), visibility: 'public' }] };
     const created = await discord('/channels/' + forum.id + '/threads', { method: 'POST', headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: username, message: { content: '<@&' + SUPPORT_ROLE_ID + '> **New website support request**', allowed_mentions: { parse: [], roles: [SUPPORT_ROLE_ID] }, embeds: [{ title: 'Website Support Ticket', color: 0x8666cb, fields: [{ name: 'Ticket ID', value: id }, { name: 'Discord user', value: username + ' (' + req.session.user.id + ')' }, { name: 'Status', value: 'Open' }, { name: 'Website conversation', value: BASE_URL + '/support' }, { name: 'Opening message', value: firstMessage.slice(0, 1024) }], footer: { text: 'Reply in this forum thread to respond to the user. Use ?mesage or ?message for staff-only notes.' }, timestamp: new Date().toISOString() }] } }) });
     ticket.threadId = created.id;
+    await db.set('pluto:website_support:thread:' + created.id, id);
     await db.set(supportTicketKey(id), ticket);
     await db.set(supportIndexKey(req.session.user.id), [...new Set([...(ids || []), id])]);
     res.status(201).json({ ticket: { id, status: 'open', messages: ticket.messages } });
