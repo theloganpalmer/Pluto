@@ -39,11 +39,11 @@ function moderation(){
  });
  document.querySelectorAll('[data-edit-case]').forEach(b=>b.addEventListener('click',async()=>{
   const item=state.data.moderationCases.find(c=>String(c.caseId)===b.dataset.editCase),reason=window.prompt('Edit the reason for case #'+b.dataset.editCase,item?.reason||'');if(reason===null)return;
-  try{await api('/api/guilds/'+state.guildId+'/cases/'+b.dataset.editCase,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason})});toast('Case reason updated.');await loadGuild();}catch(e){toast(e.message);}
+  try{const out=await api('/api/guilds/'+state.guildId+'/cases/'+b.dataset.editCase,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason})});toast('Case reason updated.'+(out.dmSent?' Member notified by DM.':' DM not delivered.'));await loadGuild();}catch(e){toast(e.message);}
  }));
  document.querySelectorAll('[data-delete-case]').forEach(b=>b.addEventListener('click',async()=>{
   if(!window.confirm('Permanently delete case #'+b.dataset.deleteCase+' from Pluto’s case history?'))return;
-  try{await api('/api/guilds/'+state.guildId+'/cases/'+b.dataset.deleteCase,{method:'DELETE'});toast('Case deleted.');await loadGuild();}catch(e){toast(e.message);}
+  try{const out=await api('/api/guilds/'+state.guildId+'/cases/'+b.dataset.deleteCase,{method:'DELETE'});toast('Case deleted.'+(out.dmSent?' Member notified by DM.':' DM not delivered.'));await loadGuild();}catch(e){toast(e.message);}
  }));
 }
 function commands(){
