@@ -2,7 +2,7 @@ import { EmbedBuilder, PermissionFlagsBits } from "discord.js";
 import { logger } from "../utils/logger.js";
 
 const CHANNEL_ID = "1578136343018606682";
-const STATE_KEY = "pluto:command-list:announcement:v2";
+const STATE_KEY = "pluto:command-list:announcement:v3";
 const COLOR = 0xA78BFA;
 
 function getSubcommands(command) {
@@ -82,7 +82,7 @@ export async function publishCommandList(client) {
         .setColor(COLOR)
         .setTitle("💜 Pluto | Command List")
         .setDescription(
-          "Here's an overview of Pluto's available commands.\n" +
+          "Updated command directory: this list reflects the commands currently loaded by Pluto.\n" +
           "Use the slash command menu in Discord to view each command's options and required permissions."
         )
         .addFields({

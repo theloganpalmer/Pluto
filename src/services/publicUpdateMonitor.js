@@ -35,6 +35,36 @@ async function getRecentCommits() {
   }));
 }
 
+async function getChangedCommands(commits) {
+  const changes = new Map();
+  for (const commit of commits) {
+    const response = await fetch(
+      "https://api.github.com/repos/" + REPOSITORY + "/commits/" + commit.sha,
+      { headers: { Accept: "application/vnd.github+json", "User-Agent": "Pluto-Discord-Bot", "X-GitHub-Api-Version": "2022-11-28" }, signal: AbortSignal.timeout(15000) },
+    );
+    if (!response.ok) {
+      logger.warn("Could not inspect changed files for commit " + commit.sha.slice(0, 7) + " (HTTP " + response.status + ").");
+      continue;
+    }
+    const details = await response.json();
+    for (const file of details.files || []) {
+      const match = file.filename.match(/^src\/commands\/[^/]+\/([^/]+)\.js$/);
+      if (!match) continue;
+      const name = "/" + match[1];
+      if (file.status === "added") changes.set(name, "added");
+      else if (file.status === "removed") changes.set(name, "removed");
+      else if (file.status === "modified" || file.status === "renamed") {
+        if (!changes.has(name)) changes.set(name, "updated");
+      }
+    }
+  }
+  return {
+    added: [...changes].filter((entry) => entry[1] === "added").map((entry) => entry[0]).sort(),
+    updated: [...changes].filter((entry) => entry[1] === "updated").map((entry) => entry[0]).sort(),
+    removed: [...changes].filter((entry) => entry[1] === "removed").map((entry) => entry[0]).sort(),
+  };
+}
+
 function describeUpdates(commits) {
   const categories = new Set();
 
@@ -42,7 +72,6 @@ function describeUpdates(commits) {
     const message = commit.message;
 
     if (/\b(fix|bug|repair|resolve|patch|hotfix)\b/.test(message)) categories.add("Bug fixes and stability improvements");
-    if (/\b(command|slash|prefix|afk|moderation|role|review|poll)\b/.test(message)) categories.add("New commands and command improvements");
     if (/\b(add|feat|feature|introduc|implement|create)\b/.test(message)) categories.add("New features and functionality");
     if (/\b(perf|performance|optim|speed)\b/.test(message)) categories.add("Performance improvements");
     if (/\b(security|permission|privacy)\b/.test(message)) categories.add("Security and permission improvements");
@@ -136,6 +165,7 @@ export async function checkForPublicUpdate(client) {
     }
 
     const updateDescription = describeUpdates(unseenCommits);
+    const commandChanges = await getChangedCommands(unseenCommits);
     const publishedAt = latest.publishedAt;
 
     const embed = new EmbedBuilder()
@@ -144,6 +174,9 @@ export async function checkForPublicUpdate(client) {
       .setDescription("Pluto has been updated with the following changes:")
       .addFields(
         { name: "What's New", value: updateDescription, inline: false },
+        ...(commandChanges.added.length ? [{ name: "Commands Added", value: commandChanges.added.map((name) => "• `" + name + "`").join("\n"), inline: false }] : []),
+        ...(commandChanges.updated.length ? [{ name: "Commands Updated", value: commandChanges.updated.map((name) => "• `" + name + "`").join("\n"), inline: false }] : []),
+        ...(commandChanges.removed.length ? [{ name: "Commands Removed", value: commandChanges.removed.map((name) => "• `" + name + "`").join("\n"), inline: false }] : []),
         { name: "Updated", value: `<t:${Math.floor(new Date(publishedAt).getTime() / 1000)}:F>`, inline: false },
       )
       .setFooter({ text: "Pluto ✦ Official Updates" })
