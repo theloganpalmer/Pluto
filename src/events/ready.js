@@ -30,6 +30,9 @@ export default {
     try {
       await updateCodeLinePresence(client);
 
+      // Run the public update check as soon as Discord is ready, without waiting for command synchronization.
+      await checkForPublicUpdate(client);
+
       startupLog(`Ready! Logged in as ${client.user.tag}`);
       startupLog(`Serving ${client.guilds.cache.size} guild(s)`);
       startupLog(`Loaded ${client.commands.size} commands`);
