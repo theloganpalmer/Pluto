@@ -183,13 +183,13 @@ async function commands() {
   const { isCommandCategoryEnabled } = await import('../src/config/bot.js');
   const allowed = new Set([
     'addrole', 'afk', 'avatar', 'ban', 'botrestart', 'cases', 'christmas', 'clean',
-    'dadjoke', 'deleterole', 'dm', 'dog', 'flip', 'ignorerole', 'joinrole', 'kick',
+    'dadjoke', 'deleterole', 'dm', 'dog', 'flip', 'ignorerole', 'joinrole', 'kick', 'membercount',
     'lock', 'logging', 'massban', 'masskick', 'modconfig', 'modlogs', 'nickname',
     'ping', 'poll', 'prefix', 'purge', 'removerole', 'review', 'role', 'roll', 'say', 'ticket',
     'serverinfo', 'slowmode', 'softban', 'timeout', 'unban', 'unlock', 'untimeout',
     'uptime', 'usernotes', 'warn', 'warnings', 'whois'
   ]);
-  const extras = new Set(['avatar', 'flip', 'ping', 'roll', 'serverinfo', 'uptime']);
+  const extras = new Set(['avatar', 'flip', 'membercount', 'ping', 'roll', 'serverinfo', 'uptime']);
   const found = [];
   async function walk(dir) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
