@@ -5,7 +5,7 @@ const REPOSITORY = "theloganpalmer/Pluto";
 const BRANCH = "main";
 const CHANNEL_ID = "1578136070191710350";
 const STATE_KEY = "pluto:public-update-log:last-announced-commit";
-const MEMBERCOUNT_RELEASE_KEY = "pluto:public-update-log:membercount-release:v1";
+const MEMBERCOUNT_RELEASE_KEY = "pluto:public-update-log:membercount-release:v2";
 const POLL_INTERVAL = "*/5 * * * *";
 
 async function getRecentCommits() {
