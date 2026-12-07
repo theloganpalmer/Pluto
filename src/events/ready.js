@@ -8,6 +8,7 @@ import { reconcileTicketPanels, reconcileVerificationPanels, reconcileReactionRo
 import { reconcileLevelRoles } from "../services/leveling/levelRoleSyncService.js";
 import { initRiffyAfterReady } from "../services/music/riffySetup.js";
 import { checkForPublicUpdate } from "../services/publicUpdateMonitor.js";
+import { publishCommandList } from "../services/commandListAnnouncement.js";
 
 async function updateCodeLinePresence(client) {
   const botConfigPath = path.join(process.cwd(), "src", "config", "bot.js");
@@ -33,6 +34,7 @@ export default {
 
       // Run the public update check as soon as Discord is ready, without waiting for command synchronization.
       await checkForPublicUpdate(client);
+      await publishCommandList(client);
 
       startupLog(`Ready! Logged in as ${client.user.tag}`);
       startupLog(`Serving ${client.guilds.cache.size} guild(s)`);
