@@ -189,7 +189,7 @@ async function commands() {
     'serverinfo', 'slowmode', 'softban', 'timeout', 'unban', 'unlock', 'untimeout',
     'uptime', 'usernotes', 'warn', 'warnings', 'whois'
   ]);
-  const extras = new Set(['avatar', 'flip', 'ping', 'roll', 'serverinfo', 'uptime']);
+  const extras = new Set(['avatar', 'flip', 'membercount', 'ping', 'roll', 'serverinfo', 'uptime']);
   const found = [];
   async function walk(dir) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
