@@ -5,6 +5,7 @@ const REPOSITORY = "theloganpalmer/Pluto";
 const BRANCH = "main";
 const CHANNEL_ID = "1578136070191710350";
 const STATE_KEY = "pluto:public-update-log:last-announced-commit";
+const MEMBERCOUNT_RELEASE_KEY = "pluto:public-update-log:membercount-release:v1";
 const POLL_INTERVAL = "*/5 * * * *";
 
 async function getRecentCommits() {
@@ -60,6 +61,40 @@ export async function checkForPublicUpdate(client) {
 
   try {
     if (!client.isReady() || !client.db || typeof client.db.get !== "function" || typeof client.db.set !== "function") return;
+
+    // Publish this release independently of the GitHub baseline so a first-run
+    // baseline can never silently swallow the membercount announcement.
+    if (!(await client.db.get(MEMBERCOUNT_RELEASE_KEY, false))) {
+      const updateChannel = await client.channels.fetch(CHANNEL_ID);
+      if (!updateChannel?.isTextBased() || typeof updateChannel.send !== "function") {
+        throw new Error(`Update-log channel ${CHANNEL_ID} is missing or cannot receive messages.`);
+      }
+
+      const botMember = updateChannel.guild?.members?.me;
+      if (botMember && !updateChannel.permissionsFor(botMember)?.has([
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.EmbedLinks,
+      ])) {
+        throw new Error("Pluto lacks View Channel, Send Messages, or Embed Links permission in the update-log channel.");
+      }
+
+      const releaseEmbed = new EmbedBuilder()
+        .setColor(0xA78BFA)
+        .setTitle("💜 New Command: /membercount")
+        .setDescription("Pluto now includes a global **/membercount** command, available in every server where Pluto is installed.")
+        .addFields(
+          { name: "What it does", value: "Displays the server's total member count in a Pluto embed, including the server name and icon.", inline: false },
+          { name: "How to use it", value: "Run `/membercount` in any server where Pluto is installed. No setup is required.", inline: false },
+          { name: "Why this helps", value: "Server members and staff can quickly check their community size without opening Server Settings.", inline: false },
+        )
+        .setFooter({ text: "Pluto ✦ Official Updates" })
+        .setTimestamp();
+
+      await updateChannel.send({ embeds: [releaseEmbed] });
+      await client.db.set(MEMBERCOUNT_RELEASE_KEY, true);
+      logger.info("Published the /membercount release announcement to Pluto's public update channel.");
+    }
 
     const commits = await getRecentCommits();
     const latest = commits[0];
@@ -126,6 +161,7 @@ export async function checkForPublicUpdate(client) {
 
 export function startPublicUpdateMonitor(client, cron) {
   // Check once at startup, then poll for new updates every five minutes.
+  logger.info("Public update monitor started; checking immediately and every five minutes.");
   checkForPublicUpdate(client);
   cron.schedule(POLL_INTERVAL, () => checkForPublicUpdate(client));
 }
