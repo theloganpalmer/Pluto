@@ -7,6 +7,7 @@ import { reconcileReactionRoleMessages } from "../services/reactionRoleService.j
 import { reconcileTicketPanels, reconcileVerificationPanels, reconcileReactionRolePanelHealth } from "../services/panelHealthService.js";
 import { reconcileLevelRoles } from "../services/leveling/levelRoleSyncService.js";
 import { initRiffyAfterReady } from "../services/music/riffySetup.js";
+import { checkForPublicUpdate } from "../services/publicUpdateMonitor.js";
 
 async function updateCodeLinePresence(client) {
   const botConfigPath = path.join(process.cwd(), "src", "config", "bot.js");
