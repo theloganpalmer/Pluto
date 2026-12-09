@@ -6,7 +6,7 @@ const client = new Client({ intents: [] });
 await loadCommands(client);
 
 const expected = [
-  'addrole','afk','avatar','ban','botrestart','cases','christmas','clean','dadjoke',
+  'addrole','afk','avatar','ban','boticon','botname','botrestart','cases','christmas','clean','dadjoke',
   'deleterole','dm','dog','flip','ignorerole','joinrole','kick','lock','logging',
   'massban','masskick','modconfig','modlogs','nickname','ping','poll','prefix','purge',
   'removerole','review','role','roll','say','ticket','serverinfo','slowmode','softban','timeout','unban',
