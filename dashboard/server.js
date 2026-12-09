@@ -182,7 +182,7 @@ async function commands() {
   const directory = path.resolve(root, '../src/commands');
   const { isCommandCategoryEnabled } = await import('../src/config/bot.js');
   const allowed = new Set([
-    'addrole', 'afk', 'avatar', 'ban', 'botrestart', 'cases', 'christmas', 'clean',
+    'addrole', 'afk', 'avatar', 'ban', 'boticon', 'botname', 'botrestart', 'cases', 'christmas', 'clean',
     'dadjoke', 'deleterole', 'dm', 'dog', 'flip', 'ignorerole', 'joinrole', 'kick', 'membercount',
     'lock', 'logging', 'massban', 'masskick', 'modconfig', 'modlogs', 'nickname',
     'ping', 'poll', 'prefix', 'purge', 'removerole', 'review', 'role', 'roll', 'say', 'ticket',
