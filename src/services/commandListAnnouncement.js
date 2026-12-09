@@ -2,7 +2,7 @@ import { EmbedBuilder, PermissionFlagsBits } from "discord.js";
 import { logger } from "../utils/logger.js";
 
 const CHANNEL_ID = "1578136343018606682";
-const STATE_KEY = "pluto:command-list:announcement:v3";
+const STATE_KEY = "pluto:command-list:announcement:v4";
 const COLOR = 0xA78BFA;
 
 function getSubcommands(command) {
