@@ -15,7 +15,7 @@ const ALLOWED_COMMAND_NAMES = new Set([
     'addrole', 'afk', 'avatar', 'ban', 'boticon', 'botname', 'botrestart', 'cases', 'christmas', 'clean',
     'dadjoke', 'deleterole', 'dm', 'dog', 'flip', 'ignorerole', 'joinrole', 'kick',
     'lock', 'logging', 'membercount', 'massban', 'masskick', 'modconfig', 'modlogs', 'nickname',
-    'ping', 'poll', 'prefix', 'purge', 'removerole', 'review', 'role', 'roll', 'say', 'support',
+    'ping', 'poll', 'prefix', 'purge', 'removerole', 'review', 'role', 'roll', 'say', 'support', 'tickets',
     'serverinfo', 'slowmode', 'softban', 'timeout', 'unban', 'unlock', 'untimeout',
     'uptime', 'usernotes', 'warn', 'warnings', 'whois',
 ]);
@@ -23,7 +23,7 @@ const ALLOWED_COMMAND_NAMES = new Set([
 // These exact legacy utility commands are approved for Pluto. Their source folders
 // remain disabled globally, and no other Utility/Fun/Tools/Core commands are loaded.
 const PLUTO_EXTRA_COMMAND_NAMES = new Set([
-    'avatar', 'flip', 'membercount', 'ping', 'roll', 'serverinfo', 'support', 'uptime',
+    'avatar', 'flip', 'membercount', 'ping', 'roll', 'serverinfo', 'support', 'tickets', 'uptime',
 ]);
 
 function getSubcommandInfo(commandData) {
