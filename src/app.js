@@ -1,5 +1,5 @@
 ﻿import 'dotenv/config';
-import { Client, Collection, GatewayIntentBits, Events } from 'discord.js';
+import { Client, Collection, GatewayIntentBits, Events, Partials } from 'discord.js';
 import { REST } from '@discordjs/rest';
 import express from 'express';
 import cron from 'node-cron';
@@ -25,6 +25,7 @@ import { publishServerRules } from './services/serverRulesAnnouncement.js';
 class TitanBot extends Client {
   constructor() {
     super({
+      partials: [Partials.Channel],
       intents: [
         
         GatewayIntentBits.Guilds,                        
