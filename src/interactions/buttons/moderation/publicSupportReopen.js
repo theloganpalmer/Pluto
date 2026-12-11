@@ -10,7 +10,8 @@ export default {
       const ticket = await client.db.get(`pluto:public_support:thread:${threadId}`, null);
       if (!ticket || ticket.guildId !== interaction.guildId) return interaction.editReply('This support ticket could not be found.');
       const config = await client.db.get(`pluto:public_support:config:${interaction.guildId}`, null);
-      const member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);\n      if (!config || !member?.roles.cache.has(config.staffRoleId)) return interaction.editReply('Only this server’s configured support staff can reopen tickets.');
+      const member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
+      if (!config || !member?.roles.cache.has(config.staffRoleId)) return interaction.editReply('Only this server’s configured support staff can reopen tickets.');
       const thread = await client.channels.fetch(threadId);
       if (!thread?.isThread?.()) return interaction.editReply('The ticket thread is unavailable.');
       await thread.setArchived(false, 'Reopened by support staff');
