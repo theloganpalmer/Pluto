@@ -1,4 +1,4 @@
-import { Events, AttachmentBuilder } from 'discord.js';
+import { Events } from 'discord.js';
 import { logger } from '../utils/logger.js';
 
 const userKey = userId => `pluto:public_support:dm:${userId}`;
