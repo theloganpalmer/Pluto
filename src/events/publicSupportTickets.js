@@ -57,8 +57,16 @@ export default {
       }
 
       if (/^!close\b/i.test(body) || /^\?close\b/i.test(body)) {
-        const messages = await message.channel.messages.fetch({ limit: 100 });
-        const lines = [...messages.values()].reverse().map(m => `[${new Date(m.createdTimestamp).toISOString()}] ${m.author.tag}: ${formatMessage(m)}`);
+        const messages = [];
+        let before;
+        while (true) {
+          const batch = await message.channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) });
+          if (!batch.size) break;
+          messages.push(...batch.values());
+          if (batch.size < 100) break;
+          before = batch.last().id;
+        }
+        const lines = messages.reverse().map(m => `[${new Date(m.createdTimestamp).toISOString()}] ${m.author.tag}: ${formatMessage(m)}`);
         const transcript = [
           'PLUTO SUPPORT TICKET TRANSCRIPT',
           `Server: ${ticket.guildName}`,
