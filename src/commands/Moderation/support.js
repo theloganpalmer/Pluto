@@ -50,9 +50,9 @@ export default {
     if (everyoneCanViewForum || everyoneCanViewTranscripts) {
       return interaction.reply({ content: 'For ticket privacy, the forum and transcript channel must be hidden from @everyone. Give the configured staff role access to both channels, then run /support setup again.', flags: MessageFlags.Ephemeral });
     }
-    if (!forum.permissionsFor(staffRole)?.has(PermissionFlagsBits.ViewChannel) ||
+    if (!forum.permissionsFor(staffRole)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.SendMessagesInThreads]) ||
         !transcripts.permissionsFor(staffRole)?.has(PermissionFlagsBits.ViewChannel) ||
-        !forum.permissionsFor(botMember)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.SendMessagesInThreads]) ||
+        !forum.permissionsFor(botMember)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.SendMessagesInThreads, PermissionFlagsBits.ManageThreads]) ||
         !panel.permissionsFor(botMember)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]) ||
         !transcripts.permissionsFor(botMember)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.AttachFiles])) {
       return interaction.reply({ content: 'Pluto or the staff role is missing permissions in one or more selected channels. Check View Channel, Send Messages, Send Messages in Threads, and Attach Files for the transcript channel.', flags: MessageFlags.Ephemeral });
