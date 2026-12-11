@@ -23,7 +23,7 @@ const ALLOWED_COMMAND_NAMES = new Set([
 // These exact legacy utility commands are approved for Pluto. Their source folders
 // remain disabled globally, and no other Utility/Fun/Tools/Core commands are loaded.
 const PLUTO_EXTRA_COMMAND_NAMES = new Set([
-    'avatar', 'flip', 'membercount', 'ping', 'roll', 'serverinfo', 'uptime',
+    'avatar', 'flip', 'membercount', 'ping', 'roll', 'serverinfo', 'ticket', 'uptime',
 ]);
 
 function getSubcommandInfo(commandData) {
