@@ -13,7 +13,6 @@ const ENABLED_EVENT_FILES = new Set([
     'interactionCreate.js',
     'joinRoleAssign.js',
     'messageCreate.js',
-    'publicSupportTickets.js',
     'ready.js',
     'guildCreate.js',
     'guildMemberUpdate.js',
