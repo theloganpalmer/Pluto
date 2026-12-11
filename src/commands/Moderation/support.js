@@ -44,10 +44,18 @@ export default {
     if ([forum, panel, transcripts].some(channel => channel.guildId !== interaction.guildId) || staffRole.guild.id !== interaction.guildId) {
       return interaction.reply({ content: 'All selected channels and the staff role must belong to this server.', flags: MessageFlags.Ephemeral });
     }
-    if (!forum.permissionsFor(interaction.guild.members.me)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.CreatePublicThreads, PermissionFlagsBits.SendMessagesInThreads]) ||
-        !panel.permissionsFor(interaction.guild.members.me)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]) ||
-        !transcripts.permissionsFor(interaction.guild.members.me)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.AttachFiles])) {
-      return interaction.reply({ content: 'Pluto is missing permissions in one or more selected channels. Check View Channel, Send Messages, Create Posts/Threads, Send Messages in Threads, and Attach Files for the transcript channel.', flags: MessageFlags.Ephemeral });
+    const botMember = interaction.guild.members.me;
+    const everyoneCanViewForum = forum.permissionsFor(interaction.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel);
+    const everyoneCanViewTranscripts = transcripts.permissionsFor(interaction.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel);
+    if (everyoneCanViewForum || everyoneCanViewTranscripts) {
+      return interaction.reply({ content: 'For ticket privacy, the forum and transcript channel must be hidden from @everyone. Give the configured staff role access to both channels, then run /support setup again.', flags: MessageFlags.Ephemeral });
+    }
+    if (!forum.permissionsFor(staffRole)?.has(PermissionFlagsBits.ViewChannel) ||
+        !transcripts.permissionsFor(staffRole)?.has(PermissionFlagsBits.ViewChannel) ||
+        !forum.permissionsFor(botMember)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.SendMessagesInThreads]) ||
+        !panel.permissionsFor(botMember)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]) ||
+        !transcripts.permissionsFor(botMember)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.AttachFiles])) {
+      return interaction.reply({ content: 'Pluto or the staff role is missing permissions in one or more selected channels. Check View Channel, Send Messages, Send Messages in Threads, and Attach Files for the transcript channel.', flags: MessageFlags.Ephemeral });
     }
 
     const nextConfig = {
