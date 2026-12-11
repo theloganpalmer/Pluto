@@ -1,4 +1,4 @@
-import { Events } from 'discord.js';
+import { Events, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { logger } from '../utils/logger.js';
 
 const userKey = userId => `pluto:public_support:dm:${userId}`;
@@ -85,7 +85,7 @@ export default {
         ticket.updatedAt = Date.now();
         await client.db.set(ticketKey(ticket.threadId), ticket);
         await client.db.set(userKey(ticket.userId), { ...await client.db.get(userKey(ticket.userId), {}), status: 'closed' });
-        await message.channel.send('This support ticket has been closed. The transcript has been saved.');
+        await message.channel.send({ content: 'This support ticket has been closed. The transcript has been saved. Use the button below if the ticket needs to be reopened.', components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`public_support_reopen:${ticket.threadId}`).setLabel('Reopen ticket').setStyle(ButtonStyle.Success))] });
         await message.channel.setLocked(true, 'Support ticket closed by staff');
         await message.channel.setArchived(true, 'Support ticket closed by staff');
         const user = await client.users.fetch(ticket.userId).catch(() => null);
