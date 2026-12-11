@@ -30,7 +30,7 @@ export default {
         name: `support-${interaction.user.username}`.slice(0, 100),
         message: {
           content: `<@&${staffRole.id}> **New support ticket**\n**Member:** ${interaction.user.tag} (<@${interaction.user.id}>)\n**Server:** ${interaction.guild.name}\n\nReply in this thread to speak with the member. Their messages will be delivered here from DMs, and your replies will be sent privately to them.`,
-          allowedMentions: { roles: [staffRole.id], users: [interaction.user.id] }
+          allowedMentions: { roles: [staffRole.id], users: [] }
         },
         reason: `Support ticket opened by ${interaction.user.tag}`
       });
@@ -53,12 +53,13 @@ export default {
 
       try {
         await interaction.user.send({
-          content: `Your support ticket for **${interaction.guild.name}** is open. You can now message me here and I’ll deliver your messages privately to the staff team. Staff replies will appear in this DM.\n\nTo close your ticket, tell the staff team in this conversation.`
+          content: `Your support ticket for **${interaction.guild.name}** is open. You can now message me here and I’ll deliver your messages privately to the staff team. Staff replies will appear in this DM.\n\nIf you need the ticket closed, ask the staff team in this conversation.`
         });
       } catch (dmError) {
         await thread.send('⚠️ I could not DM the ticket owner. They may need to enable DMs from server members before this ticket can continue.');
         ticket.status = 'dm_unavailable';
         await client.db.set(ticketKey(thread.id), ticket);
+        await client.db.set(userKey(interaction.user.id), { threadId: thread.id, guildId: interaction.guildId, guildName: interaction.guild.name, status: 'dm_unavailable' });
         return interaction.editReply('Your ticket thread was created, but I could not DM you. Please enable direct messages from server members in this server and press the button again after staff closes this empty ticket.');
       }
 
