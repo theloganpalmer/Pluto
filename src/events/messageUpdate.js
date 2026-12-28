@@ -11,9 +11,21 @@ export default {
 
   async execute(oldMessage, newMessage) {
     try {
-      if (!newMessage.guild || newMessage.author?.bot) return;
+      if (!newMessage.guild) return;
 
-      if (oldMessage.content === newMessage.content) return;
+      if (oldMessage.partial) {
+        oldMessage = await oldMessage.fetch().catch(() => oldMessage);
+      }
+      if (newMessage.partial) {
+        newMessage = await newMessage.fetch().catch(() => newMessage);
+      }
+      if (newMessage.author?.bot) return;
+
+      const oldContent = oldMessage.content || '';
+      const newContent = newMessage.content || '';
+      const oldAttachments = [...(oldMessage.attachments?.values() || [])].map((item) => `${item.name || 'Attachment'} (${item.url})`).join('\n');
+      const newAttachments = [...(newMessage.attachments?.values() || [])].map((item) => `${item.name || 'Attachment'} (${item.url})`).join('\n');
+      if (oldContent === newContent && oldAttachments === newAttachments) return;
 
       const metaLines = [
         formatLogLine('Channel', newMessage.channel ? `${newMessage.channel.name} ${newMessage.channel.toString()}` : 'Unknown'),
@@ -22,14 +34,14 @@ export default {
         formatLogLine('Message created', `<t:${Math.floor(newMessage.createdTimestamp / 1000)}:R>`),
       ];
 
-      const oldContent = oldMessage.content || '*(empty message)*';
-      const newContent = newMessage.content || '*(empty message)*';
-      const oldContentTruncated = oldContent.length > MAX_LOGGED_EDIT_CONTENT_LENGTH
-        ? `${oldContent.substring(0, MAX_LOGGED_EDIT_CONTENT_LENGTH - 3)}...`
-        : oldContent;
-      const newContentTruncated = newContent.length > MAX_LOGGED_EDIT_CONTENT_LENGTH
-        ? `${newContent.substring(0, MAX_LOGGED_EDIT_CONTENT_LENGTH - 3)}...`
-        : newContent;
+      const oldContentDisplay = oldContent || '*(No text content)*';
+      const newContentDisplay = newContent || '*(No text content)*';
+      const oldContentTruncated = oldContentDisplay.length > MAX_LOGGED_EDIT_CONTENT_LENGTH
+        ? `${oldContentDisplay.substring(0, MAX_LOGGED_EDIT_CONTENT_LENGTH - 3)}...`
+        : oldContentDisplay;
+      const newContentTruncated = newContentDisplay.length > MAX_LOGGED_EDIT_CONTENT_LENGTH
+        ? `${newContentDisplay.substring(0, MAX_LOGGED_EDIT_CONTENT_LENGTH - 3)}...`
+        : newContentDisplay;
 
       await logEvent({
         client: newMessage.client,
@@ -42,6 +54,10 @@ export default {
           fields: [
             { name: 'Before', value: oldContentTruncated, inline: true },
             { name: 'After', value: newContentTruncated, inline: true },
+            ...(oldAttachments !== newAttachments ? [
+              { name: 'Attachments before', value: oldAttachments.slice(0, 1024) || '*(None)*', inline: false },
+              { name: 'Attachments after', value: newAttachments.slice(0, 1024) || '*(None)*', inline: false },
+            ] : []),
           ],
           userId: newMessage.author?.id,
           channelId: newMessage.channel.id,
