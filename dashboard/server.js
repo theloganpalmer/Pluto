@@ -185,11 +185,11 @@ async function commands() {
     'addrole', 'afk', 'ask', 'avatar', 'ban', 'boticon', 'botname', 'botrestart', 'cases', 'christmas', 'clean',
     'dadjoke', 'deleterole', 'dm', 'dog', 'flip', 'ignorerole', 'joinrole', 'kick', 'membercount',
     'lock', 'logging', 'massban', 'masskick', 'modconfig', 'modlogs', 'nickname',
-    'ping', 'poll', 'prefix', 'purge', 'removerole', 'review', 'role', 'roll', 'say', 'ticket',
+    'ping', 'poll', 'prefix', 'purge', 'removerole', 'review', 'role', 'roll', 'say', 'suggestion', 'ticket',
     'serverinfo', 'slowmode', 'softban', 'timeout', 'unban', 'unlock', 'untimeout',
     'uptime', 'usernotes', 'warn', 'warnings', 'whois'
   ]);
-  const extras = new Set(['avatar', 'flip', 'membercount', 'ping', 'roll', 'serverinfo', 'uptime']);
+  const extras = new Set(['ask', 'avatar', 'flip', 'membercount', 'ping', 'roll', 'serverinfo', 'uptime']);
   const found = [];
   async function walk(dir) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
