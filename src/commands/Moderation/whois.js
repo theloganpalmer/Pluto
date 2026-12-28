@@ -5,8 +5,9 @@ export default {
   category: 'Moderation',
   async execute(interaction) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const user = interaction.options.getUser('user', true);
-    const member = await interaction.guild.members.fetch(user.id).catch(() => null);
+    const selectedUser = interaction.options.getUser('user', true);
+    const member = await interaction.guild.members.fetch(selectedUser.id).catch(() => null);
+    const user = member?.user || await interaction.client.users.fetch(selectedUser.id).catch(() => selectedUser);
     const created = Math.floor(user.createdTimestamp / 1000);
     const joined = member?.joinedTimestamp ? Math.floor(member.joinedTimestamp / 1000) : null;
     const roles = member ? member.roles.cache.filter(r => r.id !== interaction.guild.id).sort((a,b)=>b.position-a.position).map(r=>r.toString()).slice(0,15) : [];
