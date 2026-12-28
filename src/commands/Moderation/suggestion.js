@@ -41,7 +41,7 @@ async function publishSuggestion({ guild, user, client, suggestion }) {
         .setDescription('Have an idea you would like to share? Submit your own suggestion in any server with **/suggestion** or your server prefix followed by **suggestion**.')
         .setFooter({ text: 'Thank you for helping us improve Pluto ✦' });
 
-    return forum.threads.create({
+    const thread = await forum.threads.create({
         name: `Suggestion by ${user.username}`.slice(0, 100),
         message: {
             embeds: [suggestionEmbed, promptEmbed],
@@ -49,6 +49,10 @@ async function publishSuggestion({ guild, user, client, suggestion }) {
         },
         reason: `Suggestion submitted by ${user.username} (${user.id}) from ${guild.name} (${guild.id})`,
     });
+
+    // Lock immediately so the suggestion is read-only from the moment it is published.
+    await thread.setLocked(true, 'Suggestions are read-only; automatic closure is scheduled after five hours.');
+    return thread;
 }
 
 export default {
