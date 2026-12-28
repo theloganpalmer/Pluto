@@ -83,7 +83,8 @@ export async function publishCommandList(client) {
       });
     });
 
-    logger.info(`Removing ${previousListMessages.size} older Pluto command-list message(s) before refresh.`);\n    for (const message of previousListMessages.values()) {
+    logger.info(`Removing ${previousListMessages.size} older Pluto command-list message(s) before refresh.`);
+    for (const message of previousListMessages.values()) {
       await message.delete().catch((error) => {
         logger.warn("Could not remove an older Pluto command-list message:", error);
       });
