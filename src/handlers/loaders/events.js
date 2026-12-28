@@ -10,7 +10,9 @@ const __dirname = dirname(__filename);
 // Pluto is a moderation bot. Events are opt-in: anything not listed here
 // stays completely unloaded, even if its source file still exists.
 const ENABLED_EVENT_FILES = new Set([
-    'guildAuditLogProtection.js',\n    'guildMemberAddProtection.js',\n    'messageProtection.js',\n    'interactionCreate.js',
+    'guildAuditLogProtection.js',
+    'guildMemberAddProtection.js',
+    'messageProtection.js',\n    'interactionCreate.js',
     'joinRoleAssign.js',
     'messageCreate.js',
     'ready.js',
