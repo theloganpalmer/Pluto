@@ -12,7 +12,7 @@ const COMMAND_COUNT_WARN_THRESHOLD = 90;
 
 // Pluto's active surface is intentionally limited to these moderation, Audit, and staff-DM commands.
 const ALLOWED_COMMAND_NAMES = new Set([
-    'addrole', 'afk', 'avatar', 'ban', 'boticon', 'botname', 'botrestart', 'cases', 'christmas', 'clean',
+    'addrole', 'afk', 'ask', 'avatar', 'ban', 'boticon', 'botname', 'botrestart', 'cases', 'christmas', 'clean',
     'dadjoke', 'deleterole', 'dm', 'dog', 'flip', 'ignorerole', 'joinrole', 'kick',
     'lock', 'logging', 'membercount', 'massban', 'masskick', 'modconfig', 'modlogs', 'nickname',
     'ping', 'poll', 'prefix', 'purge', 'removerole', 'review', 'role', 'roll', 'say', 'ticket',
@@ -23,7 +23,7 @@ const ALLOWED_COMMAND_NAMES = new Set([
 // These exact legacy utility commands are approved for Pluto. Their source folders
 // remain disabled globally, and no other Utility/Fun/Tools/Core commands are loaded.
 const PLUTO_EXTRA_COMMAND_NAMES = new Set([
-    'avatar', 'flip', 'membercount', 'ping', 'roll', 'serverinfo', 'uptime',
+    'ask', 'avatar', 'flip', 'membercount', 'ping', 'roll', 'serverinfo', 'uptime',
 ]);
 
 function getSubcommandInfo(commandData) {
