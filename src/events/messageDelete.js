@@ -14,6 +14,11 @@ export default {
     try {
       if (!message.guild) return;
 
+      const isPartial = message.partial;
+      if (isPartial) {
+        logger.warn(`Message ${message.id} was deleted while uncached. Discord did not provide its previous content.`);
+      }
+
       try {
         const reactionRoleData = message.client.config?.features?.reactionRoles
           ? await getReactionRoleMessage(message.client, message.guild.id, message.id)
@@ -55,14 +60,21 @@ export default {
       ];
 
       let messageBody = null;
-      if (message.content) {
+      if (isPartial) {
+        messageBody = '*(Message content unavailable. The message was not cached before deletion.)*';
+      } else if (message.content) {
         messageBody = message.content.length > MAX_LOGGED_MESSAGE_CONTENT_LENGTH
           ? `${message.content.substring(0, MAX_LOGGED_MESSAGE_CONTENT_LENGTH - 3)}...`
           : message.content;
+      } else {
+        messageBody = '*(No text content)*';
       }
 
-      if (message.attachments.size > 0) {
-        metaLines.push(formatLogLine('Attachments', String(message.attachments.size)));
+      if (message.attachments?.size > 0) {
+        const attachmentDetails = [...message.attachments.values()].map((attachment) =>
+          attachment.name ? `${attachment.name}: ${attachment.url}` : attachment.url
+        );
+        metaLines.push(formatLogLine('Attachments', attachmentDetails.join('\n').slice(0, 1000)));
       }
 
       await logEvent({
@@ -73,7 +85,7 @@ export default {
           title: 'Message deleted',
           lines: metaLines,
           quoted: true,
-          section: messageBody ? { title: 'Message', body: messageBody || '*(empty message)*' } : null,
+          section: { title: 'Deleted message content', body: messageBody },
           userId: message.author?.id,
           channelId: message.channel.id,
         }
