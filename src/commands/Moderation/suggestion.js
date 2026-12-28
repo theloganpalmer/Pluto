@@ -55,6 +55,28 @@ async function publishSuggestion({ guild, user, client, suggestion }) {
     return thread;
 }
 
+export async function closeExpiredSuggestionThreads(client) {
+    const forum = await client.channels.fetch(SUGGESTION_FORUM_ID).catch(() => null);
+    if (!forum || forum.type !== ChannelType.GuildForum) return;
+
+    const activeThreads = await forum.threads.fetchActive();
+    const cutoff = Date.now() - (5 * 60 * 60 * 1000);
+
+    for (const thread of activeThreads.threads.values()) {
+        if (thread.parentId !== SUGGESTION_FORUM_ID || thread.createdTimestamp > cutoff) continue;
+
+        try {
+            if (!thread.locked) {
+                await thread.setLocked(true, 'Suggestion threads are read-only.');
+            }
+            await thread.setArchived(true, 'Suggestion automatically closed five hours after submission.');
+        } catch (error) {
+            // Keep processing other suggestions if one thread cannot be closed.
+            console.error(`Unable to auto-close suggestion thread ${thread.id}:`, error);
+        }
+    }
+}
+
 export default {
     data: new SlashCommandBuilder()
         .setName('suggestion')
