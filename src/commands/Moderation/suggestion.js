@@ -33,7 +33,7 @@ async function publishSuggestion({ guild, user, client, suggestion }) {
             },
         )
         .setThumbnail(user.displayAvatarURL({ size: 256 }))
-        .setFooter({ text: 'Pluto ✦ Suggestions' })
+        .setFooter({ text: 'Pluto ✦ Suggestions | Auto-close: 5 hours' })
         .setTimestamp(new Date(timestamp * 1000));
 
     const promptEmbed = new EmbedBuilder()
@@ -66,6 +66,10 @@ export async function closeExpiredSuggestionThreads(client) {
         if (thread.parentId !== SUGGESTION_FORUM_ID || thread.createdTimestamp > cutoff) continue;
 
         try {
+            const starterMessage = await thread.fetchStarterMessage();
+            const footerText = starterMessage?.embeds?.[0]?.footer?.text || '';
+            if (!footerText.includes('Auto-close: 5 hours')) continue;
+
             if (!thread.locked) {
                 await thread.setLocked(true, 'Suggestion threads are read-only.');
             }
