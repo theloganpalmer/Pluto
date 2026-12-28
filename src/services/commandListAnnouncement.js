@@ -2,7 +2,7 @@ import { EmbedBuilder, PermissionFlagsBits } from "discord.js";
 import { logger } from "../utils/logger.js";
 
 const CHANNEL_ID = "1578136343018606682";
-const STATE_KEY = "pluto:command-list:announcement:v6";
+const STATE_KEY = "pluto:command-list:announcement:v7";
 const COLOR = 0xA78BFA;
 
 function getSubcommands(command) {
@@ -75,14 +75,15 @@ export async function publishCommandList(client) {
         const title = embed.title || "";
         const footer = embed.footer?.text || "";
         const fieldNames = (embed.fields || []).map((field) => field.name || "");
-        return title.includes("Pluto | Command List") ||
-          title.includes("Pluto | Ticket Commands") ||
-          footer.includes("Official Commands") ||
-          fieldNames.some((name) => /Commands$|Support Server Only/.test(name));
+        const normalizedTitle = title.toLowerCase();
+        return (normalizedTitle.includes("command") && (normalizedTitle.includes("list") || normalizedTitle.endsWith("commands"))) ||
+          footer.toLowerCase().includes("official commands") ||
+          fieldNames.some((name) => /commands$|support server only/i.test(name)) ||
+          (embed.description || "").toLowerCase().includes("updated command directory");
       });
     });
 
-    for (const message of previousListMessages.values()) {
+    logger.info(`Removing ${previousListMessages.size} older Pluto command-list message(s) before refresh.`);\n    for (const message of previousListMessages.values()) {
       await message.delete().catch((error) => {
         logger.warn("Could not remove an older Pluto command-list message:", error);
       });
