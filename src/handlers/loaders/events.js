@@ -12,7 +12,8 @@ const __dirname = dirname(__filename);
 const ENABLED_EVENT_FILES = new Set([
     'guildAuditLogProtection.js',
     'guildMemberAddProtection.js',
-    'messageProtection.js',\n    'interactionCreate.js',
+    'messageProtection.js',
+    'interactionCreate.js',
     'joinRoleAssign.js',
     'messageCreate.js',
     'ready.js',
