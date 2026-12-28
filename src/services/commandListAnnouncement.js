@@ -2,7 +2,7 @@ import { EmbedBuilder, PermissionFlagsBits } from "discord.js";
 import { logger } from "../utils/logger.js";
 
 const CHANNEL_ID = "1578136343018606682";
-const STATE_KEY = "pluto:command-list:announcement:v6";
+const STATE_KEY = "pluto:command-list:announcement:v5";
 const COLOR = 0xA78BFA;
 
 function getSubcommands(command) {
@@ -137,26 +137,6 @@ export async function publishCommandList(client) {
           )
           .setFooter({ text: "Pluto ✦ Official Commands" })
       );
-    }
-
-    // Remove Pluto's previous command-directory posts before publishing the refreshed list.
-    // This prevents each version refresh from leaving a second copy in the channel.
-    const recentMessages = await channel.messages.fetch({ limit: 100 });
-    const previousPosts = recentMessages.filter((message) =>
-      message.author?.id === client.user.id &&
-      message.embeds.some((embed) =>
-        embed.title === "💜 Pluto | Command List" ||
-        embed.title === "🎟️ Pluto | Ticket Commands & Controls" ||
-        embed.footer?.text === "Pluto ✦ Official Commands" ||
-        embed.fields?.some((field) =>
-          field.name === "🔒 Support Server Only" ||
-          / Commands(?: \(continued \d+\))?$/.test(field.name)
-        )
-      )
-    );
-
-    for (const message of previousPosts.values()) {
-      await message.delete();
     }
 
     for (let index = 0; index < embeds.length; index += 10) {
