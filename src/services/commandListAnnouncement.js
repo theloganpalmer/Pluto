@@ -2,7 +2,7 @@ import { EmbedBuilder, PermissionFlagsBits } from "discord.js";
 import { logger } from "../utils/logger.js";
 
 const CHANNEL_ID = "1578136343018606682";
-const STATE_KEY = "pluto:command-list:announcement:v5";
+const STATE_KEY = "pluto:command-list:announcement:v6";
 const COLOR = 0xA78BFA;
 
 function getSubcommands(command) {
@@ -64,6 +64,28 @@ export async function publishCommandList(client) {
       PermissionFlagsBits.EmbedLinks,
     ])) {
       throw new Error("Pluto lacks View Channel, Send Messages, or Embed Links permission in the command-list channel.");
+    }
+
+    // Remove the previous command-list announcement before publishing the refreshed version.
+    // Only delete messages authored by Pluto that carry an unmistakable command-directory marker.
+    const recentMessages = await channel.messages.fetch({ limit: 100 });
+    const previousListMessages = recentMessages.filter((message) => {
+      if (message.author?.id !== client.user.id || !message.embeds?.length) return false;
+      return message.embeds.some((embed) => {
+        const title = embed.title || "";
+        const footer = embed.footer?.text || "";
+        const fieldNames = (embed.fields || []).map((field) => field.name || "");
+        return title.includes("Pluto | Command List") ||
+          title.includes("Pluto | Ticket Commands") ||
+          footer.includes("Official Commands") ||
+          fieldNames.some((name) => /Commands$|Support Server Only/.test(name));
+      });
+    });
+
+    for (const message of previousListMessages.values()) {
+      await message.delete().catch((error) => {
+        logger.warn("Could not remove an older Pluto command-list message:", error);
+      });
     }
 
     const allCommands = Array.from(client.commands.values());
