@@ -12,7 +12,7 @@ const COMMAND_COUNT_WARN_THRESHOLD = 90;
 
 // Pluto's active surface is intentionally limited to these moderation, Audit, and staff-DM commands.
 const ALLOWED_COMMAND_NAMES = new Set([
-    'addrole', 'afk', 'ask', 'avatar', 'ban', 'boticon', 'botname', 'botrestart', 'cases', 'christmas', 'clean',
+    'addrole', 'afk', 'ask', 'avatar', 'ban', 'boticon', 'botname', 'botrestart', 'cases', 'clean',
     'dadjoke', 'deleterole', 'dm', 'dog', 'flip', 'ignorerole', 'joinrole', 'kick',
     'lock', 'logging', 'membercount', 'massban', 'masskick', 'modconfig', 'modlogs', 'nickname',
     'ping', 'poll', 'prefix', 'purge', 'removerole', 'review', 'role', 'roll', 'say', 'ticket',
