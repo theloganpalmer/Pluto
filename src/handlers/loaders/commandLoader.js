@@ -363,27 +363,20 @@ export async function registerSupportServerCommands(client) {
 
 export async function registerGuildCommandsForGuild(client, guild) {
     if (!guild?.commands?.set) {
-        throw new Error('Guild command manager is unavailable for immediate command synchronization');
+        throw new Error('Guild command manager is unavailable for command cleanup');
     }
 
-    const { commands } = collectCommandPayloads(client);
-    const supportCommands = Array.from(client.commands.values())
-        .filter((command) => command.supportServerOnly && command.data?.toJSON)
-        .map((command) => command.data.toJSON());
+    // Normal commands are registered globally. Guild-scoped copies cause Discord
+    // to display every command twice, so only retain support-only commands here.
     const isSupportGuild = Boolean(client.supportGuildId && guild.id === client.supportGuildId);
-    const payload = isSupportGuild ? [...commands, ...supportCommands] : commands;
+    const supportCommands = isSupportGuild
+        ? Array.from(client.commands.values())
+            .filter((command) => command.supportServerOnly && command.data?.toJSON)
+            .map((command) => command.data.toJSON())
+        : [];
 
-    validateCommands(payload);
-    const registered = await guild.commands.set(payload);
-    const expectedNames = payload.map((command) => command.name);
-    const actualNames = Array.from(registered.values()).map((command) => command.name);
-    const missingNames = expectedNames.filter((name) => !actualNames.includes(name));
-
-    if (missingNames.length) {
-        throw new Error(`Guild command sync incomplete for ${guild.id}; missing: ${missingNames.join(', ')}`);
-    }
-
-    logger.info(`Verified ${actualNames.length} guild command(s) in ${guild.name} (${guild.id})${isSupportGuild ? ' including support-only commands' : ''}: ${actualNames.join(', ')}`);
+    const registered = await guild.commands.set(supportCommands);
+    logger.info(`Cleared duplicate guild command overrides in ${guild.name} (${guild.id}); retained ${registered.size} support-only command(s).`);
     return registered;
 }
 
