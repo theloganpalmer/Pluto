@@ -145,11 +145,17 @@ export function mapArgumentsToOptions(args, commandData) {
     optionDefs = cmdData.options.filter((opt) => opt.type !== 1 && opt.type !== 2);
   }
 
+  // Discord-style prefix commands are positional. A trailing string option should
+  // receive the complete remaining text, rather than only the first word.
   for (let i = 0; i < Math.min(currentArgs.length, optionDefs.length); i++) {
     const optionDef = optionDefs[i];
-    const value = currentArgs[i];
-    
+    const isFinalStringOption = optionDef.type === 3 && i === optionDefs.length - 1;
+    const value = isFinalStringOption
+      ? currentArgs.slice(i).join(' ')
+      : currentArgs[i];
+
     options[optionDef.name] = value;
+    if (isFinalStringOption) break;
   }
 
   const missing = [];
