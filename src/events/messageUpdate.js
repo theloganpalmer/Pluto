@@ -33,6 +33,10 @@ export default {
         formatLogLine('Message author', newMessage.author ? newMessage.author.toString() : 'Unknown'),
         formatLogLine('Message created', `<t:${Math.floor(newMessage.createdTimestamp / 1000)}:R>`),
       ];
+      if (oldAttachments !== newAttachments) {
+        metaLines.push(formatLogLine('Attachments before', oldAttachments.slice(0, 900) || '*(None)*'));
+        metaLines.push(formatLogLine('Attachments after', newAttachments.slice(0, 900) || '*(None)*'));
+      }
 
       const oldContentDisplay = oldContent || '*(No text content)*';
       const newContentDisplay = newContent || '*(No text content)*';
@@ -54,10 +58,6 @@ export default {
           fields: [
             { name: 'Before', value: oldContentTruncated, inline: true },
             { name: 'After', value: newContentTruncated, inline: true },
-            ...(oldAttachments !== newAttachments ? [
-              { name: 'Attachments before', value: oldAttachments.slice(0, 1024) || '*(None)*', inline: false },
-              { name: 'Attachments after', value: newAttachments.slice(0, 1024) || '*(None)*', inline: false },
-            ] : []),
           ],
           userId: newMessage.author?.id,
           channelId: newMessage.channel.id,
