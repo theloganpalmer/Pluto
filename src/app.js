@@ -21,6 +21,7 @@ import { startPublicUpdateMonitor } from './services/publicUpdateMonitor.js';
 import { publishBotInfoAnnouncement } from './services/botInfoAnnouncement.js';
 import { publishCommandList } from './services/commandListAnnouncement.js';
 import { publishServerRules } from './services/serverRulesAnnouncement.js';
+import { closeExpiredSuggestionThreads } from './commands/Moderation/suggestion.js';
 
 class TitanBot extends Client {
   constructor() {
@@ -266,6 +267,7 @@ class TitanBot extends Client {
     publishBotInfoAnnouncement(this);
     publishCommandList(this);
     publishServerRules(this);
+    cron.schedule('* * * * *', runSafeTask('suggestion_thread_auto_close', () => closeExpiredSuggestionThreads(this)));
     if (config.features?.birthday) {
       cron.schedule('0 6 * * *', runSafeTask('birthday_check', () => checkBirthdays(this)));
     }
