@@ -252,7 +252,7 @@ async function commands() {
         found.push({
           name: data.name,
           description: data.description || '',
-          category: extras.has(name) ? 'Moderation' : category,
+          category: name === 'verification' ? 'Verification' : (extras.has(name) ? 'Moderation' : category),
           options: (data.options || []).map(o => ({
             name: o.name,
             description: o.description || '',
