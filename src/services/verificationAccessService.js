@@ -1,4 +1,4 @@
-import { PermissionFlagsBits, ChannelType } from 'discord.js';
+import { ChannelType } from 'discord.js';
 
 const LOCK_REASON = 'Pluto verification access gate';
 
@@ -9,9 +9,9 @@ export async function applyVerificationChannelLock(channel, verification) {
   await channel.permissionOverwrites.edit(
     channel.guild.roles.everyone,
     {
-      [PermissionFlagsBits.ViewChannel]: isVerificationChannel ? true : false,
+      ViewChannel: isVerificationChannel ? true : false,
       ...(isVerificationChannel
-        ? { [PermissionFlagsBits.ReadMessageHistory]: true }
+        ? { ReadMessageHistory: true }
         : {}),
     },
     LOCK_REASON
@@ -21,7 +21,7 @@ export async function applyVerificationChannelLock(channel, verification) {
   if (verifiedRole) {
     await channel.permissionOverwrites.edit(
       verifiedRole,
-      { [PermissionFlagsBits.ViewChannel]: true },
+      { ViewChannel: true },
       { reason: LOCK_REASON }
     );
   }
