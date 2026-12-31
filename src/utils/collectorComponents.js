@@ -3,7 +3,7 @@ const COLLECTOR_MANAGED_PREFIXES = [
   'config_select',
   'config_wizard',
   'cmdaccess_',
-  'presetmessage:',
+  'presetmessage',
 ];
 
 export function isCollectorManagedComponent(customId = '') {
