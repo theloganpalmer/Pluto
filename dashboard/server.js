@@ -147,7 +147,7 @@ function verificationState(raw) {
  if(p.length!==2||VERIFY_SECRET.length<32)return null;
  const sig=crypto.createHmac('sha256',VERIFY_SECRET).update(p[0]).digest('base64url');
  if(!equal(sig,p[1]))return null;
- try { const s=JSON.parse(Buffer.from(p[0],'base64url').toString()); if(!/^\\d{17,20}$/.test(s.guildId)||!/^\\d{17,20}$/.test(s.userId)||! /^[a-f0-9]{48}$/.test(s.nonce)||s.expiresAt<Date.now()||s.expiresAt>Date.now()+360000)return null; return s; } catch{return null;}
+ try { const s=JSON.parse(Buffer.from(p[0],'base64url').toString()); if(!/^\d{17,20}$/.test(s.guildId)||!/^\d{17,20}$/.test(s.userId)||! /^[a-f0-9]{48}$/.test(s.nonce)||s.expiresAt<Date.now()||s.expiresAt>Date.now()+360000)return null; return s; } catch{return null;}
 }
 function verificationPage(title,message,success=false){const safe=String(message).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));return '<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pluto Verification</title><body style="margin:0;background:#101014;color:#f5f3fa;font:16px system-ui;display:grid;min-height:100vh;place-items:center"><main style="max-width:480px;margin:24px;padding:36px;border:1px solid #302d38;border-radius:22px;background:#19171f;text-align:center"><div style="font-size:38px">'+(success?'✓':'•')+'</div><h1>'+title+'</h1><p style="color:#c6c1ce;line-height:1.6">'+safe+'</p><p style="color:#918b9b;font-size:13px">Pluto Verification</p></main></body></html>';}
 app.get('/verify/start',async(req,res)=>{
@@ -166,7 +166,7 @@ app.get('/verify/callback',async(req,res)=>{
  const token=await discord('/oauth2/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:form});
  const user=await discord('/users/@me',{headers:{Authorization:'Bearer '+token.access_token}});
  if(user.id!==s.userId)return res.status(403).send(verificationPage('Account mismatch','Authorize with the same Discord account that clicked Verify.'));
- const cfg=await db.get('guild:'+s.guildId+':config',{}),v=cfg?.verification;if(!v?.enabled||v.provider!=='discord_oauth2'||!/^\\d{17,20}$/.test(v.roleId||''))return res.status(403).send(verificationPage('Unavailable','The server verification configuration changed.'));
+ const cfg=await db.get('guild:'+s.guildId+':config',{}),v=cfg?.verification;if(!v?.enabled||v.provider!=='discord_oauth2'||!/^\d{17,20}$/.test(v.roleId||''))return res.status(403).send(verificationPage('Unavailable','The server verification configuration changed.'));
  const auth={headers:{Authorization:'Bot '+BOT_TOKEN}};
  const [member,roles,botUser]=await Promise.all([discord('/guilds/'+s.guildId+'/members/'+s.userId,auth),discord('/guilds/'+s.guildId+'/roles',auth),discord('/users/@me',auth)]);
  const botMember=await discord('/guilds/'+s.guildId+'/members/'+botUser.id,auth),role=roles.find(r=>r.id===v.roleId);
@@ -176,7 +176,7 @@ app.get('/verify/callback',async(req,res)=>{
  const guild=await discord('/guilds/'+s.guildId,auth),username=user.global_name||user.username||'Discord member';
  const dm=await discord('/users/@me/channels',{method:'POST',headers:{Authorization:'Bot '+BOT_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({recipient_id:s.userId})}).catch(e=>{console.warn('Verification DM unavailable:',e.message);return null;});
  if(dm)await discord('/channels/'+dm.id+'/messages',{method:'POST',headers:{Authorization:'Bot '+BOT_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({embeds:[{title:'You are verified!',description:'Your Discord account has been verified in '+guild.name+'. Your verified role has been assigned.',color:0x8b78d6,footer:{text:'Pluto Verification'}}]})}).catch(e=>console.warn('Verification DM failed:',e.message));
- if(v.logChannelId&&/^\\d{17,20}$/.test(v.logChannelId))await discord('/channels/'+v.logChannelId+'/messages',{method:'POST',headers:{Authorization:'Bot '+BOT_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({embeds:[{title:'Member Verified',color:0x57f287,fields:[{name:'Member',value:'<@'+s.userId+'> ('+s.userId+')'},{name:'Account',value:String(username).slice(0,100)},{name:'Role Assigned',value:'<@&'+role.id+'>'},{name:'Method',value:'Discord OAuth2'}],timestamp:new Date().toISOString(),footer:{text:'Pluto Verification'}}]})}).catch(e=>console.warn('Verification log failed:',e.message));
+ if(v.logChannelId&&/^\d{17,20}$/.test(v.logChannelId))await discord('/channels/'+v.logChannelId+'/messages',{method:'POST',headers:{Authorization:'Bot '+BOT_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({embeds:[{title:'Member Verified',color:0x57f287,fields:[{name:'Member',value:'<@'+s.userId+'> ('+s.userId+')'},{name:'Account',value:String(username).slice(0,100)},{name:'Role Assigned',value:'<@&'+role.id+'>'},{name:'Method',value:'Discord OAuth2'}],timestamp:new Date().toISOString(),footer:{text:'Pluto Verification'}}]})}).catch(e=>console.warn('Verification log failed:',e.message));
  return res.send(verificationPage('You’re verified!',already?'Your account was already verified. Return to Discord.':'Your account is verified and your server role has been assigned. Return to Discord.',true));
  }catch(e){console.error('OAuth2 verification failed:',e.message);return res.status(500).send(verificationPage('Could not complete verification','Please try again from Discord or contact server staff.'));}
 });
@@ -431,7 +431,7 @@ app.post('/api/guilds/:guildId/logging/test', requireSession, authorizeGuild, as
   try {
     if (!requireUserPermission(req, res, 32n, 'You need Manage Server permission to test the Audit channel.')) return;
     const channelId = String(req.body.channelId || '').trim();
-    if (!/^\\d{17,20}$/.test(channelId)) return res.status(400).json({ error: 'Choose an Audit channel first.' });
+    if (!/^\d{17,20}$/.test(channelId)) return res.status(400).json({ error: 'Choose an Audit channel first.' });
     const config = await db.get('guild:' + req.guild.id + ':config', {}) || {};
     const previous = config.logging || {};
     const previousChannel = previous.channels?.audit ?? previous.channelId ?? config.logChannelId;
