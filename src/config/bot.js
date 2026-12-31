@@ -462,7 +462,7 @@ export const botConfig = {
     giveaways: false,
     birthday: false,
     counter: false,
-    verification: false,
+    verification: true,
     reactionRoles: false,
     joinToCreate: false,
     voice: false,
@@ -601,7 +601,7 @@ export function isCommandCategoryEnabled(category) {
 
   // Pluto is intentionally restricted to moderation, logging, and moderation DMs.
   // Do not implicitly enable unknown categories or general-purpose Core commands.
-  const allowedCategories = new Set(["moderation", "logging", "dm", "dms", "directmessage", "directmessages"]);
+  const allowedCategories = new Set(["moderation", "logging", "dm", "dms", "directmessage", "directmessages", "verification"]);
   if (!allowedCategories.has(normalized)) {
     return false;
   }
