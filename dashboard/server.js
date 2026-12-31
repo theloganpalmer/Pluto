@@ -284,7 +284,7 @@ app.get('/api/owner/servers', ...ownerOnly, async (req, res) => {
           const live = await discord('/guilds/' + g.id + '?with_counts=true', { headers: { Authorization: 'Bot ' + BOT_TOKEN } });
           const meta = await db.get('pluto:intelligence:guild:' + g.id, {});
           const savedInvite = await db.get('pluto:intelligence:invite:' + g.id, null);
-          return { id: live.id, name: live.name, icon: live.icon, ownerId: live.owner_id, memberCount: live.approximate_member_count ?? live.member_count ?? null, createdAt: snowflakeDate(live.id), joinedAt: meta.joinedAt || null, inviterId: meta.inviterId || null, lastActiveAt: meta.lastActiveAt || null, invite: savedInvite?.url || null };
+          return { id: live.id, name: live.name, icon: live.icon, ownerId: live.owner_id, memberCount: live.approximate_member_count ?? live.member_count ?? null, createdAt: snowflakeDate(live.id), joinedAt: meta.joinedAt || null, inviterId: meta.inviterId || null, lastActiveAt: meta.lastActiveAt || null, lastPlutoActivityAt: meta.lastPlutoActivityAt || null, invite: savedInvite?.url || null };
         } catch { return null; }
       }));
       found.push(...batch.filter(Boolean));
@@ -307,7 +307,7 @@ app.get('/api/owner/servers/:guildId', ...ownerOnly, async (req, res) => {
     const channels = await discord('/guilds/' + guildId + '/channels', { headers: { Authorization: 'Bot ' + BOT_TOKEN } }).catch(() => []);
     const members = await discord('/guilds/' + guildId + '/members?limit=1000', { headers: { Authorization: 'Bot ' + BOT_TOKEN } }).catch(() => []);
     const safeCases = (Array.isArray(cases) ? cases : []).sort((a,b) => new Date(b.createdAt)-new Date(a.createdAt)).slice(0,200);
-    res.json({ guild: { id:guild.id, name:guild.name, icon:guild.icon, ownerId:guild.owner_id, memberCount:guild.approximate_member_count ?? guild.member_count ?? null, createdAt:snowflakeDate(guild.id), joinedAt:meta.joinedAt||null, inviterId:meta.inviterId||null, lastActiveAt:meta.lastActiveAt||null, invite:invite?.url||null }, channels:channels.map(c=>({id:c.id,name:c.name,type:c.type})), members:members.map(m=>({id:m.user.id,username:m.user.username,globalName:m.user.global_name||null,avatar:m.user.avatar,joinedAt:m.joined_at,bot:m.user.bot})), moderationCases:safeCases, blacklist });
+    res.json({ guild: { id:guild.id, name:guild.name, icon:guild.icon, ownerId:guild.owner_id, memberCount:guild.approximate_member_count ?? guild.member_count ?? null, createdAt:snowflakeDate(guild.id), joinedAt:meta.joinedAt||null, inviterId:meta.inviterId||null, lastActiveAt:meta.lastActiveAt||null, lastPlutoActivityAt:meta.lastPlutoActivityAt||null, invite:invite?.url||null }, channels:channels.map(c=>({id:c.id,name:c.name,type:c.type})), members:members.map(m=>({id:m.user.id,username:m.user.username,globalName:m.user.global_name||null,avatar:m.user.avatar,joinedAt:m.joined_at,bot:m.user.bot})), moderationCases:safeCases, blacklist });
   } catch (error) { console.error('Owner intelligence server detail failed:', error.message); res.status(502).json({ error: 'Could not load this server. It may have been removed from Pluto.' }); }
 });
 app.get('/api/owner/blacklist', ...ownerOnly, async (_req,res) => {
