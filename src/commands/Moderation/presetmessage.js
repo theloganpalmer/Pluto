@@ -82,7 +82,7 @@ export default {
   category: "Moderation",
   supportServerOnly: true,
   hiddenFromCommandLists: true,
-  prefixOnly: true,
+  slashOnly: true,
 
   async execute(interaction, _config, client) {
     const supportGuildId = String(client.supportGuildId || process.env.SUPPORT_GUILD_ID || "").trim();
