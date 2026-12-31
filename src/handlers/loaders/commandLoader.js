@@ -17,7 +17,7 @@ const ALLOWED_COMMAND_NAMES = new Set([
     'lock', 'logging', 'membercount', 'massban', 'masskick', 'modconfig', 'modlogs', 'nickname',
     'ping', 'poll', 'prefix', 'purge', 'removerole', 'review', 'role', 'roll', 'say', 'ticket',
     'serverinfo', 'slowmode', 'softban', 'suggestion', 'timeout', 'unban', 'unlock', 'untimeout',
-    'uptime', 'usernotes', 'warn', 'warnings', 'whois',
+    'uptime', 'usernotes', 'verification', 'warn', 'warnings', 'whois',
 ]);
 
 // These exact legacy utility commands are approved for Pluto. Their source folders
