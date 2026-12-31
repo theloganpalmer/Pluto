@@ -93,6 +93,7 @@ async function executeDm(interaction, config, client) {
                         userId: targetUser.id,
                         moderatorId: interaction.user.id,
                         anonymous,
+                        message: sanitized,
                         messageLength: sanitized.length
                     }
                 }
