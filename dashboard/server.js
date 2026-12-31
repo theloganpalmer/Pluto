@@ -228,7 +228,7 @@ async function commands() {
     'lock', 'logging', 'massban', 'masskick', 'modconfig', 'modlogs', 'nickname',
     'ping', 'poll', 'prefix', 'purge', 'removerole', 'review', 'role', 'roll', 'say', 'suggestion', 'ticket',
     'serverinfo', 'slowmode', 'softban', 'timeout', 'unban', 'unlock', 'untimeout',
-    'uptime', 'usernotes', 'warn', 'warnings', 'whois'
+    'uptime', 'usernotes', 'verification', 'warn', 'warnings', 'whois'
   ]);
   const extras = new Set(['ask', 'avatar', 'flip', 'membercount', 'ping', 'roll', 'serverinfo', 'uptime']);
   const found = [];
