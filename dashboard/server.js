@@ -307,15 +307,17 @@ app.get('/api/owner/servers/:guildId', ...ownerOnly, async (req, res) => {
       discord('/guilds/' + guildId + '/channels', { headers: { Authorization: 'Bot ' + BOT_TOKEN } })
     ]);
     const members = [];
-    let after = null;
-    while (members.length < 10000) {
-      const query = '?limit=1000' + (after ? '&after=' + after : '');
-      const page = await discord('/guilds/' + guildId + '/members' + query, { headers: { Authorization: 'Bot ' + BOT_TOKEN } });
-      if (!Array.isArray(page) || !page.length) break;
-      members.push(...page);
-      after = page[page.length - 1]?.user?.id || null;
-      if (page.length < 1000) break;
-    }
+    let after = null, memberFetchError = null;
+    try {
+      while (members.length < 10000) {
+        const query = '?limit=1000' + (after ? '&after=' + after : '');
+        const page = await discord('/guilds/' + guildId + '/members' + query, { headers: { Authorization: 'Bot ' + BOT_TOKEN } });
+        if (!Array.isArray(page) || !page.length) break;
+        members.push(...page);
+        after = page[page.length - 1]?.user?.id || null;
+        if (page.length < 1000) break;
+      }
+    } catch (error) { memberFetchError = error.message; }
     const activityKeys = await db.list('pluto:intelligence:member:' + guildId + ':').catch(() => []);
     const activityEntries = await Promise.all(activityKeys.map(async key => [key.split(':').at(-1), await db.get(key, null)]));
     const activityByUser = new Map(activityEntries.filter(([, value]) => value).map(([id, value]) => [id, value]));
@@ -328,6 +330,7 @@ app.get('/api/owner/servers/:guildId', ...ownerOnly, async (req, res) => {
       verificationConfigured: Boolean(verificationRoleId),
       verificationRoleId: verificationRoleId || null,
       memberLimitReached: members.length >= 10000,
+      memberFetchError,
       members: members.map(m => {
         const activity = activityByUser.get(m.user.id);
         const lastMessageAt = activity?.lastMessageAt || null;
