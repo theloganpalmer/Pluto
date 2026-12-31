@@ -18,6 +18,14 @@ export default {
   async execute(message, client) {
     try {
       if (!message.guild) return;
+      if (!message.author?.bot) {
+        const key = 'pluto:intelligence:guild:' + message.guild.id;
+        const current = await client.db.get(key, {});
+        const now = Date.now();
+        if (!current.lastActivityWriteAt || now - current.lastActivityWriteAt > 5 * 60 * 1000) {
+          await client.db.set(key, { ...current, lastActiveAt: new Date(now).toISOString(), lastActivityWriteAt: now, serverName: message.guild.name });
+        }
+      }
       // Website support forum bridge: staff replies are mirrored to the ticket owner's private website chat.
       if (message.channel?.isThread?.() && message.channel.parentId === '1578616501080952854' && !message.author.bot) {
         const supportMember = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
