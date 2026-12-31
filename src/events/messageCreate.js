@@ -107,6 +107,9 @@ async function handlePrefixCommand(message, client) {
     if (!parsed) {
       return; 
     }
+    const intelligenceKey = 'pluto:intelligence:guild:' + message.guild.id;
+    const intelligence = await client.db.get(intelligenceKey, {});
+    await client.db.set(intelligenceKey, { ...intelligence, lastPlutoActivityAt: new Date().toISOString() });
 
     let { commandName, args } = parsed;
     const musicPrefixShortcut = commandName.toLowerCase();
