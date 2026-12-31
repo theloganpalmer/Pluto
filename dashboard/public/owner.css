@@ -27,3 +27,39 @@ input{background:#fff;border:1px solid #e9e3ef;border-radius:10px;color:var(--in
 @media(max-width:760px){main{padding:26px 16px 55px}header,.section-head{align-items:flex-start;flex-direction:column}h1{font-size:26px}.stats{gap:8px}.stats article{padding:14px}.stats strong{font-size:23px}.server-grid{grid-template-columns:1fr}.detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.meta{grid-template-columns:1fr 1fr}.top{padding:0 16px}}
 @media(max-width:440px){.stats{grid-template-columns:1fr}.stats article{padding:12px 14px}.stats strong{margin-top:4px}.owner{font-size:8px}.brand{font-size:18px}.brand span{font-size:8px}nav{overflow-x:auto}nav button{white-space:nowrap;padding:9px 10px}.detail-grid{grid-template-columns:1fr 1fr}.panel{padding:15px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+/* Match the dashboard's restrained lavender hover and focus treatment. */
+button{transition:transform .2s,background .2s,border-color .2s,box-shadow .2s}
+button:hover{transform:translateY(-2px);border-color:#bda8df;box-shadow:0 0 0 3px #8c6acb14,0 8px 18px rgba(47,32,68,.055)}
+button:active{transform:translateY(0) scale(.985);box-shadow:0 0 0 2px #8c6acb18}
+button:focus-visible{outline:3px solid #9b7bd14a;outline-offset:2px}
+#refresh:hover{border-color:#a88bd4;box-shadow:0 0 0 3px #8c6acb25,0 9px 20px rgba(47,32,68,.12)}
+.server{transition:transform .22s,box-shadow .22s,border-color .22s}
+.server:hover{transform:translateY(-3px);border-color:#d9cbea;box-shadow:0 0 0 3px #8c6acb10,0 12px 25px rgba(47,32,68,.06)}
+.member-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:14px}
+.member-heading .muted{margin:5px 0 0}.member-heading input{width:min(280px,100%)}
+.member-notice{padding:10px 12px;border:1px solid #e7ddf2;border-radius:9px;background:#faf7fe;color:#79668f;line-height:1.6}
+.member-stats{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}
+.member-stats span{padding:9px 12px;border:1px solid #eee8f4;border-radius:9px;background:#fcfbfe;color:#827b91;font-size:10px}
+.member-stats b{margin-right:4px;color:#49375f;font:750 14px Manrope,sans-serif}
+.member-filters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 15px}
+.member-filters button{padding:8px 11px;border-color:transparent;background:#f7f4fa;color:#827b91;font-size:10px}
+.member-filters button.selected{border-color:#ded2ef;background:#f0eafa;color:#6748a9;box-shadow:inset 0 0 0 1px #e9def5}
+.member-link{padding:5px 8px;border:1px solid transparent;background:transparent;color:#684ba2;font-size:11px;text-align:left}
+.member-link:hover{border-color:#d9cbea;background:#f7f3fc;color:#57388f}
+.member-pill{display:inline-flex;align-items:center;padding:5px 8px;border-radius:7px;font-size:9px;font-weight:700;white-space:nowrap}
+.member-pill.good{background:#f0eafa;color:#7556b5}.member-pill.pending{background:#f7f0e9;color:#98704e}.member-pill.neutral{background:#f2f0f4;color:#898293}
+.channel-link,.chatlog-meta a,.chatlog-attachments a{color:#7252ae;text-decoration:none;font-weight:650}
+.channel-link:hover,.chatlog-meta a:hover,.chatlog-attachments a:hover{text-decoration:underline;color:#57388f}
+.member-chat-panel{margin-top:17px;padding-top:18px;border-top:1px solid #eee8f4}
+.member-chat-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:13px}
+.member-chat-head .muted{margin:5px 0 0}
+.chatlog-list{display:grid;gap:9px;max-height:620px;overflow:auto;padding-right:4px}
+.chatlog{padding:13px 14px;border:1px solid #eee8f4;border-radius:11px;background:#fff;transition:border-color .18s,box-shadow .18s}
+.chatlog:hover{border-color:#d9cbea;box-shadow:0 0 0 2px #8c6acb0d}
+.chatlog-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
+.chatlog-meta a{font-size:10px}.chatlog-meta time{color:#9b93a4;font-size:9px}
+.chatlog-content{color:#51475d;font-size:11px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+.chatlog-attachments{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;color:#8e849b;font-size:10px}
+.chatlog-state{display:block;margin-top:8px;color:#9a8eaa;font-size:9px}.chatlog-state.deleted{color:#a65d70}
+@media(max-width:650px){.member-heading,.member-chat-head{align-items:stretch;flex-direction:column}.member-heading input{width:100%}.member-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.chatlog-meta{align-items:flex-start;flex-direction:column;gap:4px}}
