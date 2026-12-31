@@ -9,6 +9,7 @@ import { getCommandPrefix, getBotMessage, isBotOwner, isCommandCategoryEnabled, 
 import { enforceAbuseProtection, formatCooldownDuration } from '../utils/abuseProtection.js';
 import { createEmbed } from '../utils/embeds.js';
 import { isCommandEnabled } from '../services/commandAccessService.js';
+import { recordMemberMessage } from '../services/intelligenceMessageService.js';
 
 const MESSAGE_XP_RATE_LIMIT_ATTEMPTS = 12;
 const MESSAGE_XP_RATE_LIMIT_WINDOW_MS = 10000;
@@ -64,6 +65,7 @@ export default {
         return;
       }
       if (message.author.bot) return;
+      await recordMemberMessage(client, message);
 
       // AFK state is scoped to this guild and automatically clears when the member speaks.
       try {
