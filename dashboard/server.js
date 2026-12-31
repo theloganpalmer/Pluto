@@ -246,6 +246,125 @@ app.post('/auth/logout', requireSession, async (req, res) => {
   res.clearCookie(COOKIE, { path: '/' });
   res.json({ ok: true });
 });
+
+const OWNER_DISCORD_ID = '1394819585630408814';
+const OWNER_CONSOLE_PATH = '/pluto-intelligence-4e7b9c2f81d64a53b6e0a7d9';
+async function requireOwner(req, res, next) {
+  if (req.session?.user?.id !== OWNER_DISCORD_ID) return res.status(404).send('Not found.');
+  next();
+}
+app.get(OWNER_CONSOLE_PATH, async (req, res) => {
+  try {
+    const active = await session(req);
+    if (!active) return res.redirect('/auth/login?returnTo=' + encodeURIComponent(OWNER_CONSOLE_PATH));
+    const fresh = await freshSession(active);
+    setSession(res, fresh.id);
+    if (fresh.user.id !== OWNER_DISCORD_ID) return res.status(404).send('Not found.');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.sendFile(path.join(root, 'public', 'owner.html'));
+  } catch { return res.redirect('/auth/login?returnTo=' + encodeURIComponent(OWNER_CONSOLE_PATH)); }
+});
+const ownerOnly = [requireSession, requireOwner];
+const ownerAuditKey = 'pluto:intelligence:actions';
+async function appendOwnerAudit(entry) {
+  const rows = await db.get(ownerAuditKey, []);
+  rows.unshift({ ...entry, at: Date.now() });
+  await db.set(ownerAuditKey, rows.slice(0, 500));
+}
+function snowflakeDate(id) {
+  try { return new Date(Number((BigInt(id) >> 22n) + 1420070400000n)).toISOString(); } catch { return null; }
+}
+app.get('/api/owner/servers', ...ownerOnly, async (req, res) => {
+  try {
+    const userGuilds = await discord('/users/@me/guilds', { headers: { Authorization: 'Bearer ' + req.session.accessToken } });
+    const found = [];
+    for (let i = 0; i < userGuilds.length; i += 5) {
+      const batch = await Promise.all(userGuilds.slice(i, i + 5).map(async g => {
+        try {
+          const live = await discord('/guilds/' + g.id + '?with_counts=true', { headers: { Authorization: 'Bot ' + BOT_TOKEN } });
+          const meta = await db.get('pluto:intelligence:guild:' + g.id, {});
+          const savedInvite = await db.get('pluto:intelligence:invite:' + g.id, null);
+          return { id: live.id, name: live.name, icon: live.icon, ownerId: live.owner_id, memberCount: live.approximate_member_count ?? live.member_count ?? null, createdAt: snowflakeDate(live.id), joinedAt: meta.joinedAt || null, inviterId: meta.inviterId || null, lastActiveAt: meta.lastActiveAt || null, invite: savedInvite?.url || null };
+        } catch { return null; }
+      }));
+      found.push(...batch.filter(Boolean));
+    }
+    found.sort((a,b) => a.name.localeCompare(b.name));
+    res.json({ servers: found, owner: req.session.user });
+  } catch (error) { console.error('Owner intelligence server list failed:', error.message); res.status(502).json({ error: 'Could not retrieve Pluto server data.' }); }
+});
+app.get('/api/owner/servers/:guildId', ...ownerOnly, async (req, res) => {
+  try {
+    if (!/^\d{17,20}$/.test(req.params.guildId)) return res.status(400).json({ error: 'Invalid server ID.' });
+    const guildId = req.params.guildId;
+    const guild = await discord('/guilds/' + guildId + '?with_counts=true', { headers: { Authorization: 'Bot ' + BOT_TOKEN } });
+    const [meta, invite, cases, blacklist] = await Promise.all([
+      db.get('pluto:intelligence:guild:' + guildId, {}),
+      db.get('pluto:intelligence:invite:' + guildId, null),
+      db.get('moderation_cases_list_' + guildId, []),
+      db.get('pluto:intelligence:blacklist:' + guildId, null)
+    ]);
+    const channels = await discord('/guilds/' + guildId + '/channels', { headers: { Authorization: 'Bot ' + BOT_TOKEN } }).catch(() => []);
+    const members = await discord('/guilds/' + guildId + '/members?limit=1000', { headers: { Authorization: 'Bot ' + BOT_TOKEN } }).catch(() => []);
+    const safeCases = (Array.isArray(cases) ? cases : []).sort((a,b) => new Date(b.createdAt)-new Date(a.createdAt)).slice(0,200);
+    res.json({ guild: { id:guild.id, name:guild.name, icon:guild.icon, ownerId:guild.owner_id, memberCount:guild.approximate_member_count ?? guild.member_count ?? null, createdAt:snowflakeDate(guild.id), joinedAt:meta.joinedAt||null, inviterId:meta.inviterId||null, lastActiveAt:meta.lastActiveAt||null, invite:invite?.url||null }, channels:channels.map(c=>({id:c.id,name:c.name,type:c.type})), members:members.map(m=>({id:m.user.id,username:m.user.username,globalName:m.user.global_name||null,avatar:m.user.avatar,joinedAt:m.joined_at,bot:m.user.bot})), moderationCases:safeCases, blacklist });
+  } catch (error) { console.error('Owner intelligence server detail failed:', error.message); res.status(502).json({ error: 'Could not load this server. It may have been removed from Pluto.' }); }
+});
+app.get('/api/owner/blacklist', ...ownerOnly, async (_req,res) => {
+  try {
+    const entries = await db.list('pluto:intelligence:blacklist:');
+    res.json({ entries: entries.map(x => ({ guildId:x.key.split(':').at(-1), ...x.value })) });
+  } catch { res.status(500).json({ error:'Could not load the server blacklist.' }); }
+});
+app.get('/api/owner/audit', ...ownerOnly, async (_req,res) => {
+  res.json({ actions: await db.get(ownerAuditKey, []) });
+});
+app.post('/api/owner/servers/:guildId/invite', ...ownerOnly, async (req,res) => {
+  try {
+    const guildId=req.params.guildId;
+    if(!/^\d{17,20}$/.test(guildId)) return res.status(400).json({error:'Invalid server ID.'});
+    const existing=await db.get('pluto:intelligence:invite:'+guildId,null);
+    if(existing?.url) return res.json({invite:existing.url,createdAt:existing.createdAt,reused:true});
+    const channels=await discord('/guilds/'+guildId+'/channels',{headers:{Authorization:'Bot '+BOT_TOKEN}});
+    const candidates=channels.filter(c=>[0,5].includes(c.type));
+    let created=null,lastError=null;
+    for(const channel of candidates){
+      try {
+        created=await discord('/channels/'+channel.id+'/invites',{method:'POST',headers:{Authorization:'Bot '+BOT_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({max_age:0,max_uses:0,temporary:false,unique:true})});
+        break;
+      } catch(error){lastError=error;}
+    }
+    if(!created) return res.status(403).json({error:'Pluto could not create a permanent invite. It needs Create Invite permission in at least one text or announcement channel.'});
+    const saved={url:'https://discord.gg/'+created.code,code:created.code,channelId:created.channel_id,createdAt:new Date().toISOString(),maxAge:created.max_age,maxUses:created.max_uses};
+    await db.set('pluto:intelligence:invite:'+guildId,saved);
+    await appendOwnerAudit({type:'invite_created',guildId,detail:'Created a permanent server invite.'});
+    res.json({invite:saved.url,createdAt:saved.createdAt,reused:false});
+  } catch(error){console.error('Owner permanent invite failed:',error.message);res.status(502).json({error:'Could not create a permanent invite for this server.'});}
+});
+app.post('/api/owner/servers/:guildId/action', ...ownerOnly, async (req,res) => {
+  try {
+    const guildId=req.params.guildId;
+    if(!/^\d{17,20}$/.test(guildId)) return res.status(400).json({error:'Invalid server ID.'});
+    const action=String(req.body?.action||'');
+    const reason=String(req.body?.reason||'').trim().slice(0,500);
+    if(!['remove','blacklist'].includes(action)) return res.status(400).json({error:'Choose remove or blacklist.'});
+    if(!reason) return res.status(400).json({error:'A reason is required.'});
+    await discord('/guilds/'+guildId,{headers:{Authorization:'Bot '+BOT_TOKEN}});
+    if(action==='blacklist') await db.set('pluto:intelligence:blacklist:'+guildId,{guildId,reason,createdAt:new Date().toISOString(),createdBy:OWNER_DISCORD_ID});
+    await appendOwnerAudit({type:action==='blacklist'?'server_blacklisted':'server_removed',guildId,reason});
+    await discord('/users/@me/guilds/'+guildId,{method:'DELETE',headers:{Authorization:'Bot '+BOT_TOKEN}});
+    guildAuthorizationCache.clear();
+    res.json({ok:true,action});
+  } catch(error){console.error('Owner remote server action failed:',error.message);res.status(502).json({error:'Pluto could not leave that server. Check that it is still installed.'});}
+});
+app.post('/api/owner/blacklist/:guildId/remove', ...ownerOnly, async (req,res) => {
+  const guildId=req.params.guildId;
+  if(!/^\d{17,20}$/.test(guildId)) return res.status(400).json({error:'Invalid server ID.'});
+  await db.delete('pluto:intelligence:blacklist:'+guildId);
+  await appendOwnerAudit({type:'blacklist_removed',guildId});
+  res.json({ok:true});
+});
+
 app.get('/api/me', requireSession, async (req, res) => {
   try {
     const guilds = await authorizedGuilds(req.session);
