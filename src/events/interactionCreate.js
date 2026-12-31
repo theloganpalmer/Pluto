@@ -48,6 +48,11 @@ export default {
 
     return runWithTraceContext(interactionTraceContext, async () => {
       try {
+        if (interaction.guildId && interaction.isChatInputCommand?.()) {
+          const key = 'pluto:intelligence:guild:' + interaction.guildId;
+          const current = await client.db.get(key, {});
+          await client.db.set(key, { ...current, lastPlutoActivityAt: new Date().toISOString() });
+        }
         InteractionHelper.patchInteractionResponses(interaction);
         ResponseCoordinator.attach(interaction);
 
