@@ -33,21 +33,8 @@ export default {
     category: "moderation",
     requiredPermissions: PermissionFlagsBits.ModerateMembers,
 
-    // Prefix syntax: !dm @user <message...> [true|false for anonymous].
-    // The message is not the final slash option because "anonymous" follows it,
-    // so collect the complete remaining text explicitly for prefix invocations.
-    async prefixExecute(interaction, config, client) {
-        const positional = interaction.options._positional || [];
-        const messageArgs = positional.slice(1);
-        const lastArg = messageArgs.at(-1)?.toLowerCase();
-        const hasAnonymousFlag = lastArg === "true" || lastArg === "false";
-        const anonymousValue = hasAnonymousFlag ? lastArg === "true" : false;
-        const messageText = (hasAnonymousFlag ? messageArgs.slice(0, -1) : messageArgs).join(" ");
-
-        interaction.options.getString = (name) => name === "message" ? messageText : null;
-        interaction.options.getBoolean = (name) => name === "anonymous" ? anonymousValue : false;
-        return executeDm(interaction, config, client);
-    },
+    // Staff DMs are intentionally slash-only. Prefix execution is disabled.
+    prefixOnly: false,
 
     async execute(interaction, config, client) {
         return executeDm(interaction, config, client);
