@@ -23,7 +23,7 @@ const ALLOWED_COMMAND_NAMES = new Set([
 // These exact legacy utility commands are approved for Pluto. Their source folders
 // remain disabled globally, and no other Utility/Fun/Tools/Core commands are loaded.
 const PLUTO_EXTRA_COMMAND_NAMES = new Set([
-    'ask', 'avatar', 'flip', 'membercount', 'ping', 'roll', 'serverinfo', 'uptime',
+    'ask', 'avatar', 'flip', 'membercount', 'ping', 'roll', 'serverinfo', 'uptime', 'verification',
 ]);
 
 function getSubcommandInfo(commandData) {
@@ -102,7 +102,7 @@ export async function loadCommands(client) {
                 continue;
             }
             
-            command.category = isApprovedPlutoExtra ? 'Moderation' : category;
+            command.category = commandName.toLowerCase() === 'verification' ? 'Verification' : (isApprovedPlutoExtra ? 'Moderation' : category);
             command.filePath = normalizedPath;
             
             const primaryCommandName = command.data.name;
