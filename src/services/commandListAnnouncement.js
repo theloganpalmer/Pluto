@@ -90,7 +90,7 @@ export async function publishCommandList(client) {
       });
     }
 
-    const allCommands = Array.from(client.commands.values());
+    const allCommands = Array.from(client.commands.values()).filter((command) => !command.hiddenFromCommandLists);
     const publicCommands = allCommands.filter((command) => !command.supportServerOnly);
     const supportCommands = allCommands.filter((command) => command.supportServerOnly);
     const groups = new Map();
