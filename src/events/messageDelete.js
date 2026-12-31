@@ -52,7 +52,8 @@ export default {
       }
 
       if (message.author?.bot) return;
-      await markMemberMessageDeleted(message.client, message);
+      try { await markMemberMessageDeleted(message.client, message); }
+      catch (historyError) { logger.warn('Could not mark deleted member message:', historyError.message); }
 
       const metaLines = [
         formatLogLine('Channel', message.channel ? `${message.channel.name} ${message.channel.toString()}` : 'Unknown'),
