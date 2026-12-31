@@ -45,6 +45,9 @@ function buildModerationLogData(event) {
   if (event.target) {
     lines.push(formatLogLine('User', event.target));
   }
+  if (event.metadata?.message) {
+    lines.push(formatLogLine('Message Sent', event.metadata.message));
+  }
   if (event.reason) {
     const reason = event.reason.length > 900
       ? `${event.reason.substring(0, 897)}...`
@@ -61,7 +64,7 @@ function buildModerationLogData(event) {
   const meta = [];
   if (event.metadata) {
     Object.entries(event.metadata).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && key !== 'userId' && key !== 'moderatorId') {
+      if (value !== undefined && value !== null && key !== 'userId' && key !== 'moderatorId' && key !== 'message') {
         meta.push([key.charAt(0).toUpperCase() + key.slice(1), String(value)]);
       }
     });
