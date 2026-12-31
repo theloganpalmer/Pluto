@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from 'discord.js';
 import { db } from '../utils/database/wrapper.js';
 const DASHBOARD_HOST=process.env.DASHBOARD_URL||process.env.RAILWAY_SERVICE_PLUTO_DASHBOARD_URL||'';
-const BASE_URL=(/^https?:\\/\\//i.test(DASHBOARD_HOST)?DASHBOARD_HOST:'https://'+DASHBOARD_HOST).replace(/\\/$/,'');
+const BASE_URL=(/^https?:\/\//i.test(DASHBOARD_HOST)?DASHBOARD_HOST:'https://'+DASHBOARD_HOST).replace(/\/$/,'');
 const SECRET=process.env.VERIFICATION_OAUTH_SECRET||'';
 export default {customId:'pluto_verify_oauth',async execute(interaction){
  if(!interaction.guildId)return interaction.reply({content:'Verification can only be started inside a server.',flags:MessageFlags.Ephemeral});
