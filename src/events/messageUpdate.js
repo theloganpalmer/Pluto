@@ -2,6 +2,7 @@ import { Events } from 'discord.js';
 import { logEvent, EVENT_TYPES } from '../services/loggingService.js';
 import { logger } from '../utils/logger.js';
 import { formatLogLine } from '../utils/logging/logEmbeds.js';
+import { updateMemberMessage } from '../services/intelligenceMessageService.js';
 
 const MAX_LOGGED_EDIT_CONTENT_LENGTH = 512;
 
@@ -20,6 +21,7 @@ export default {
         newMessage = await newMessage.fetch().catch(() => newMessage);
       }
       if (newMessage.author?.bot) return;
+      await updateMemberMessage(newMessage.client, newMessage);
 
       const oldContent = oldMessage.content || '';
       const newContent = newMessage.content || '';
