@@ -18,6 +18,7 @@ const ENABLED_EVENT_FILES = new Set([
     'messageCreate.js',
     'ready.js',
     'guildCreate.js',
+    'channelCreate.js',
     'guildMemberUpdate.js',
     'messageDelete.js',
     'messageUpdate.js',
