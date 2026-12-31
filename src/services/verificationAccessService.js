@@ -14,7 +14,7 @@ export async function applyVerificationChannelLock(channel, verification) {
         ? { [PermissionFlagsBits.ReadMessageHistory]: true }
         : {}),
     },
-    { reason: LOCK_REASON }
+    LOCK_REASON
   );
 
   const verifiedRole = channel.guild.roles.cache.get(verification.roleId);
