@@ -312,8 +312,9 @@ app.get('/api/owner/servers/:guildId', ...ownerOnly, async (req, res) => {
 });
 app.get('/api/owner/blacklist', ...ownerOnly, async (_req,res) => {
   try {
-    const entries = await db.list('pluto:intelligence:blacklist:');
-    res.json({ entries: entries.map(x => ({ guildId:x.key.split(':').at(-1), ...x.value })) });
+    const keys = await db.list('pluto:intelligence:blacklist:');
+    const entries = await Promise.all(keys.map(async key => ({ guildId:key.split(':').at(-1), ...(await db.get(key, {})) })));
+    res.json({ entries });
   } catch { res.status(500).json({ error:'Could not load the server blacklist.' }); }
 });
 app.get('/api/owner/audit', ...ownerOnly, async (_req,res) => {
