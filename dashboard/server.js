@@ -140,6 +140,47 @@ function avatar(user) {
   return 'https://cdn.discordapp.com/embed/avatars/' + (Number(BigInt(user.id) >> 22n) % 6) + '.png';
 }
 
+
+const VERIFY_SECRET = process.env.VERIFICATION_OAUTH_SECRET || '';
+function verificationState(raw) {
+ const p=String(raw||'').split('.');
+ if(p.length!==2||VERIFY_SECRET.length<32)return null;
+ const sig=crypto.createHmac('sha256',VERIFY_SECRET).update(p[0]).digest('base64url');
+ if(!equal(sig,p[1]))return null;
+ try { const s=JSON.parse(Buffer.from(p[0],'base64url').toString()); if(!/^\\d{17,20}$/.test(s.guildId)||!/^\\d{17,20}$/.test(s.userId)||! /^[a-f0-9]{48}$/.test(s.nonce)||s.expiresAt<Date.now()||s.expiresAt>Date.now()+360000)return null; return s; } catch{return null;}
+}
+function verificationPage(title,message,success=false){const safe=String(message).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));return '<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pluto Verification</title><body style="margin:0;background:#101014;color:#f5f3fa;font:16px system-ui;display:grid;min-height:100vh;place-items:center"><main style="max-width:480px;margin:24px;padding:36px;border:1px solid #302d38;border-radius:22px;background:#19171f;text-align:center"><div style="font-size:38px">'+(success?'✓':'•')+'</div><h1>'+title+'</h1><p style="color:#c6c1ce;line-height:1.6">'+safe+'</p><p style="color:#918b9b;font-size:13px">Pluto Verification</p></main></body></html>';}
+app.get('/verify/start',async(req,res)=>{
+ const s=verificationState(req.query.state);if(!s)return res.status(400).send(verificationPage('Link expired','Return to Discord and click Verify again.'));
+ try{const saved=await db.get('temp:pluto_verification_state:'+s.nonce,null);if(!saved||saved.userId!==s.userId||saved.guildId!==s.guildId||saved.expiresAt<Date.now())return res.status(400).send(verificationPage('Link unavailable','This link was already used or expired.'));
+ const cfg=await db.get('guild:'+s.guildId+':config',{});if(!cfg?.verification?.enabled||cfg.verification.provider!=='discord_oauth2')return res.status(403).send(verificationPage('Verification disabled','This server has not enabled OAuth2 verification.'));
+ const q=new URLSearchParams({client_id:CLIENT_ID,redirect_uri:BASE_URL+'/verify/callback',response_type:'code',scope:'identify',state:String(req.query.state)});return res.redirect('https://discord.com/oauth2/authorize?'+q.toString());
+ }catch(e){console.error('Verification start failed:',e.message);return res.status(500).send(verificationPage('Could not start','Please try again from Discord.'));}
+});
+app.get('/verify/callback',async(req,res)=>{
+ try{
+ const s=verificationState(req.query.state);if(!s||!req.query.code)return res.status(400).send(verificationPage('Verification failed','Invalid authorization response. Start again from Discord.'));
+ const key='temp:pluto_verification_state:'+s.nonce,saved=await db.get(key,null);if(!saved||saved.userId!==s.userId||saved.guildId!==s.guildId||saved.expiresAt<Date.now())return res.status(400).send(verificationPage('Link expired','Start verification again from Discord.'));
+ await db.delete(key);
+ const form=new URLSearchParams({client_id:CLIENT_ID,client_secret:CLIENT_SECRET,grant_type:'authorization_code',code:String(req.query.code),redirect_uri:BASE_URL+'/verify/callback'});
+ const token=await discord('/oauth2/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:form});
+ const user=await discord('/users/@me',{headers:{Authorization:'Bearer '+token.access_token}});
+ if(user.id!==s.userId)return res.status(403).send(verificationPage('Account mismatch','Authorize with the same Discord account that clicked Verify.'));
+ const cfg=await db.get('guild:'+s.guildId+':config',{}),v=cfg?.verification;if(!v?.enabled||v.provider!=='discord_oauth2'||!/^\\d{17,20}$/.test(v.roleId||''))return res.status(403).send(verificationPage('Unavailable','The server verification configuration changed.'));
+ const auth={headers:{Authorization:'Bot '+BOT_TOKEN}};
+ const [member,roles,botUser]=await Promise.all([discord('/guilds/'+s.guildId+'/members/'+s.userId,auth),discord('/guilds/'+s.guildId+'/roles',auth),discord('/users/@me',auth)]);
+ const botMember=await discord('/guilds/'+s.guildId+'/members/'+botUser.id,auth),role=roles.find(r=>r.id===v.roleId);
+ const botRoles=(botMember.roles||[]).map(id=>roles.find(r=>r.id===id)).filter(Boolean),top=botRoles.sort((a,b)=>b.position-a.position)[0];
+ if(!role||role.managed||role.id===s.guildId||!top||role.position>=top.position||!botRoles.some(r=>(BigInt(r.permissions||'0')&268435456n)===268435456n))throw new Error('Configured role cannot be assigned by Pluto.');
+ const already=(member.roles||[]).includes(role.id);if(!already)await discord('/guilds/'+s.guildId+'/members/'+s.userId+'/roles/'+role.id,{method:'PUT',headers:{Authorization:'Bot '+BOT_TOKEN}});
+ const guild=await discord('/guilds/'+s.guildId,auth),username=user.global_name||user.username||'Discord member';
+ const dm=await discord('/users/@me/channels',{method:'POST',headers:{Authorization:'Bot '+BOT_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({recipient_id:s.userId})}).catch(e=>{console.warn('Verification DM unavailable:',e.message);return null;});
+ if(dm)await discord('/channels/'+dm.id+'/messages',{method:'POST',headers:{Authorization:'Bot '+BOT_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({embeds:[{title:'You are verified!',description:'Your Discord account has been verified in '+guild.name+'. Your verified role has been assigned.',color:0x8b78d6,footer:{text:'Pluto Verification'}}]})}).catch(e=>console.warn('Verification DM failed:',e.message));
+ if(v.logChannelId&&/^\\d{17,20}$/.test(v.logChannelId))await discord('/channels/'+v.logChannelId+'/messages',{method:'POST',headers:{Authorization:'Bot '+BOT_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({embeds:[{title:'Member Verified',color:0x57f287,fields:[{name:'Member',value:'<@'+s.userId+'> ('+s.userId+')'},{name:'Account',value:String(username).slice(0,100)},{name:'Role Assigned',value:'<@&'+role.id+'>'},{name:'Method',value:'Discord OAuth2'}],timestamp:new Date().toISOString(),footer:{text:'Pluto Verification'}}]})}).catch(e=>console.warn('Verification log failed:',e.message));
+ return res.send(verificationPage('You’re verified!',already?'Your account was already verified. Return to Discord.':'Your account is verified and your server role has been assigned. Return to Discord.',true));
+ }catch(e){console.error('OAuth2 verification failed:',e.message);return res.status(500).send(verificationPage('Could not complete verification','Please try again from Discord or contact server staff.'));}
+});
+
 app.get('/auth/login', async (req, res) => {
   const requestedReturn = String(req.query.returnTo || '/');
   const returnTo = requestedReturn === '/support' ? '/support' : '/';
