@@ -216,7 +216,7 @@ app.get('/verify/callback',async(req,res)=>{
 
 app.get('/auth/login', async (req, res) => {
   const requestedReturn = String(req.query.returnTo || '/');
-  const returnTo = requestedReturn === '/support' ? '/support' : '/';
+  const returnTo = requestedReturn === '/support' ? '/support' : (requestedReturn === '/pluto-intelligence-4e7b9c2f81d64a53b6e0a7d9' ? requestedReturn : '/');
   try { const existing = await session(req); if (existing) { const active = await freshSession(existing); setSession(res, active.id); return res.redirect(returnTo); } } catch {}
   const state = crypto.randomBytes(24).toString('hex');
   res.cookie('pluto_dashboard_return', returnTo, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 300000 });
@@ -261,7 +261,7 @@ app.get(OWNER_CONSOLE_PATH, async (req, res) => {
     setSession(res, fresh.id);
     if (fresh.user.id !== OWNER_DISCORD_ID) return res.status(404).send('Not found.');
     res.setHeader('Cache-Control', 'no-store');
-    return res.sendFile(path.join(root, 'public', 'owner.html'));
+    return res.sendFile(path.join(root, 'owner.html'));
   } catch { return res.redirect('/auth/login?returnTo=' + encodeURIComponent(OWNER_CONSOLE_PATH)); }
 });
 const ownerOnly = [requireSession, requireOwner];
