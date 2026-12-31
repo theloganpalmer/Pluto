@@ -21,7 +21,8 @@ export default {
         newMessage = await newMessage.fetch().catch(() => newMessage);
       }
       if (newMessage.author?.bot) return;
-      await updateMemberMessage(newMessage.client, newMessage);
+      try { await updateMemberMessage(newMessage.client, newMessage); }
+      catch (historyError) { logger.warn('Could not update member message history:', historyError.message); }
 
       const oldContent = oldMessage.content || '';
       const newContent = newMessage.content || '';
