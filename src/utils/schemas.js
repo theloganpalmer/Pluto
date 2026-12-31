@@ -51,6 +51,8 @@ const VerificationConfigSchema = z
     roleId: z.string().optional(),
     message: z.string().optional(),
     buttonText: z.string().default('Verify'),
+    provider: z.enum(['discord_oauth2']).optional(),
+    logChannelId: z.string().nullable().optional(),
     autoVerify: AutoVerifyConfigSchema
   })
   .optional();
