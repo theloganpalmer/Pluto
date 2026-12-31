@@ -30,6 +30,7 @@ export function buildCommandRegistry(client) {
   const categories = new Map();
 
   for (const command of client.commands.values()) {
+    if (command?.hiddenFromCommandLists) continue;
     if (!command?.data?.name) {
       continue;
     }
