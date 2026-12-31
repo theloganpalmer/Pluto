@@ -8,7 +8,7 @@ await loadCommands(client);
 const expected = [
   'addrole','afk','avatar','ban','boticon','botname','botrestart','cases','christmas','clean','dadjoke',
   'deleterole','dm','dog','flip','ignorerole','joinrole','kick','lock','logging',
-  'massban','masskick','modconfig','modlogs','nickname','ping','poll','prefix','purge',
+  'massban','masskick','modconfig','modlogs','nickname','ping','poll','prefix','presetmessage','purge',
   'removerole','review','role','roll','say','ticket','serverinfo','slowmode','softban','timeout','unban',
   'unlock','untimeout','uptime','usernotes','warn','warnings','whois',
 ].sort();
