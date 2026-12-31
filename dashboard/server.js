@@ -198,7 +198,13 @@ app.get('/verify/callback',async(req,res)=>{
  const [member,roles,botUser]=await Promise.all([discord('/guilds/'+s.guildId+'/members/'+s.userId,auth),discord('/guilds/'+s.guildId+'/roles',auth),discord('/users/@me',auth)]);
  const botMember=await discord('/guilds/'+s.guildId+'/members/'+botUser.id,auth),role=roles.find(r=>r.id===v.roleId);
  const botRoles=(botMember.roles||[]).map(id=>roles.find(r=>r.id===id)).filter(Boolean),top=botRoles.sort((a,b)=>b.position-a.position)[0];
- if(!role||role.managed||role.id===s.guildId||!top||role.position>=top.position||!botRoles.some(r=>(BigInt(r.permissions||'0')&268435456n)===268435456n))throw new Error('Configured role cannot be assigned by Pluto.');
+ const hasRoleManagement=botRoles.some(r=>{const permissions=BigInt(r.permissions||'0');return (permissions&268435456n)===268435456n||(permissions&8n)===8n;});
+ if(!role)throw new Error('The configured Verified role no longer exists. Run /verification setup again and select the correct role.');
+ if(role.managed)throw new Error('The configured Verified role is managed by a Discord integration and cannot be assigned by Pluto.');
+ if(role.id===s.guildId)throw new Error('The @everyone role cannot be used as the Verified role.');
+ if(!top)throw new Error('Pluto has no assignable server role. Reinvite Pluto with the required permissions.');
+ if(role.position>=top.position)throw new Error('The Verified role must be positioned below Pluto’s highest role. Move the Verified role below Pluto in Server Settings → Roles.');
+ if(!hasRoleManagement)throw new Error('Pluto needs Manage Roles or Administrator permission. Recheck the permissions on Pluto’s server role.');
  const already=(member.roles||[]).includes(role.id);if(!already)await discord('/guilds/'+s.guildId+'/members/'+s.userId+'/roles/'+role.id,{method:'PUT',headers:{Authorization:'Bot '+BOT_TOKEN}});
  const guild=await discord('/guilds/'+s.guildId,auth),username=user.global_name||user.username||'Discord member';
  const dm=await discord('/users/@me/channels',{method:'POST',headers:{Authorization:'Bot '+BOT_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({recipient_id:s.userId})}).catch(e=>{console.warn('Verification DM unavailable:',e.message);return null;});
