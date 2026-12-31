@@ -65,7 +65,8 @@ export default {
         return;
       }
       if (message.author.bot) return;
-      await recordMemberMessage(client, message);
+      try { await recordMemberMessage(client, message); }
+      catch (historyError) { logger.warn('Could not save member message history:', historyError.message); }
 
       // AFK state is scoped to this guild and automatically clears when the member speaks.
       try {
