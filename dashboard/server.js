@@ -85,6 +85,26 @@ async function discord(pathname, options) {
   if (!response.ok) throw new Error(body.message || ('Discord API error ' + response.status));
   return body;
 }
+
+let plutoLogoCache = null;
+async function getPlutoLogoUrl() {
+  if (plutoLogoCache && plutoLogoCache.expiresAt > Date.now()) return plutoLogoCache.url;
+  const botUser = await discord('/users/@me', { headers: { Authorization: 'Bot ' + BOT_TOKEN } });
+  const avatarUrl = botUser.avatar
+    ? 'https://cdn.discordapp.com/avatars/' + botUser.id + '/' + botUser.avatar + '.png?size=256'
+    : 'https://cdn.discordapp.com/embed/avatars/' + (Number(BigInt(botUser.id) >> 22n) % 6) + '.png';
+  plutoLogoCache = { url: avatarUrl, expiresAt: Date.now() + 5 * 60 * 1000 };
+  return avatarUrl;
+}
+app.get('/branding/logo', async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.redirect(302, await getPlutoLogoUrl());
+  } catch (error) {
+    console.error('Could not resolve Pluto logo from Discord:', error.message);
+    return res.status(503).send('Pluto logo temporarily unavailable.');
+  }
+});
 const sessionRefreshes = new Map();
 async function freshSession(value) {
   if (value.expiresAt > Date.now() + 60000) {
@@ -156,7 +176,7 @@ function verificationState(raw) {
   return s;
  } catch(error){console.warn('[verification] rejected state: payload decode failed');return null;}
 }
-function verificationPage(title,message,success=false){const safe=String(message).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f8f6fb"><title>Pluto Verification</title></head><body style="margin:0;background:radial-gradient(ellipse at 18% 15%,#eee5fb 0,transparent 38%),radial-gradient(ellipse at 88% 85%,#f3eaf8 0,transparent 34%),#faf8fc;color:#292238;font:16px DM Sans,Inter,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;display:grid;min-height:100vh;place-items:center;padding:24px;box-sizing:border-box"><main style="width:min(460px,100%);box-sizing:border-box;padding:44px 38px 36px;border:1px solid #eee8f4;border-radius:25px;background:rgba(255,255,255,.94);box-shadow:0 28px 90px rgba(48,31,69,.09);text-align:center"><div style="width:76px;height:76px;margin:0 auto 24px;display:grid;place-items:center;border-radius:22px;background:#f0eafa;overflow:hidden;box-shadow:0 8px 24px rgba(92,65,132,.10)"><img src="https://cdn.discordapp.com/attachments/1575736256002916402/1578510468643946526/PlutoFace.png" alt="Pluto" style="width:100%;height:100%;object-fit:cover"></div><p style="margin:0 0 10px;color:#9a8eaa;font-size:10px;font-weight:700;letter-spacing:2px">PLUTO VERIFICATION</p><h1 style="margin:0;color:#292238;font:800 30px Manrope,Inter,sans-serif;letter-spacing:-1px">'+title+'</h1><p style="margin:16px 0 0;color:#827b91;line-height:1.8;font-size:14px">'+safe+'</p><p style="margin:28px 0 0;padding-top:18px;border-top:1px solid #ebe6f2;color:#a39aaa;font-size:10px;letter-spacing:1px">SECURE DISCORD VERIFICATION</p></main></body></html>';}
+function verificationPage(title,message,success=false){const safe=String(message).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f8f6fb"><title>Pluto Verification</title></head><body style="margin:0;background:radial-gradient(ellipse at 18% 15%,#eee5fb 0,transparent 38%),radial-gradient(ellipse at 88% 85%,#f3eaf8 0,transparent 34%),#faf8fc;color:#292238;font:16px DM Sans,Inter,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;display:grid;min-height:100vh;place-items:center;padding:24px;box-sizing:border-box"><main style="width:min(460px,100%);box-sizing:border-box;padding:44px 38px 36px;border:1px solid #eee8f4;border-radius:25px;background:rgba(255,255,255,.94);box-shadow:0 28px 90px rgba(48,31,69,.09);text-align:center"><div style="width:76px;height:76px;margin:0 auto 24px;display:grid;place-items:center;border-radius:22px;background:#f0eafa;overflow:hidden;box-shadow:0 8px 24px rgba(92,65,132,.10)"><img src="/branding/logo" alt="Pluto" style="width:100%;height:100%;object-fit:cover"></div><p style="margin:0 0 10px;color:#9a8eaa;font-size:10px;font-weight:700;letter-spacing:2px">PLUTO VERIFICATION</p><h1 style="margin:0;color:#292238;font:800 30px Manrope,Inter,sans-serif;letter-spacing:-1px">'+title+'</h1><p style="margin:16px 0 0;color:#827b91;line-height:1.8;font-size:14px">'+safe+'</p><p style="margin:28px 0 0;padding-top:18px;border-top:1px solid #ebe6f2;color:#a39aaa;font-size:10px;letter-spacing:1px">SECURE DISCORD VERIFICATION</p></main></body></html>';}
 app.get('/verify/start',async(req,res)=>{
  const s=verificationState(req.query.state);if(!s)return res.status(400).send(verificationPage('Link expired','Return to Discord and click Verify again.'));
  try{const saved=await db.get('temp:pluto_verification_state:'+s.nonce,null);if(!saved||saved.userId!==s.userId||saved.guildId!==s.guildId||saved.expiresAt<Date.now())return res.status(400).send(verificationPage('Link unavailable','This link was already used or has expired. Return to Discord and request a fresh link.'));
