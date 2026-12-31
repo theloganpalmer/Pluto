@@ -42,7 +42,14 @@ function buildModerationLogData(event) {
   const executorTag = event.executor?.split(' (')[0] || 'Moderator';
 
   const lines = [];
-  if (event.target) {
+  if (event.action === 'DM Sent') {
+    if (event.executor) {
+      lines.push(formatLogLine('Sent By', event.executor));
+    }
+    if (event.target) {
+      lines.push(formatLogLine('Sent To', event.target));
+    }
+  } else if (event.target) {
     lines.push(formatLogLine('User', event.target));
   }
   if (event.metadata?.message) {
