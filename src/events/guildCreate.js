@@ -7,6 +7,15 @@ export default {
   name: Events.GuildCreate,
   async execute(guild, client) {
     try {
+      const blacklist = await client.db.get('pluto:intelligence:blacklist:' + guild.id, null);
+      if (blacklist) {
+        logger.warn('Pluto declined a blacklisted server and is leaving.', { guildId: guild.id, reason: blacklist.reason });
+        await guild.leave();
+        return;
+      }
+      const intelligenceKey = 'pluto:intelligence:guild:' + guild.id;
+      const intelligence = await client.db.get(intelligenceKey, {});
+      await client.db.set(intelligenceKey, { ...intelligence, joinedAt: intelligence.joinedAt || new Date().toISOString(), lastJoinedAt: new Date().toISOString(), serverName: guild.name, memberCount: guild.memberCount || null });
       logger.info('Bot joined guild', {
         event: 'guild.create',
         guildId: guild.id,
