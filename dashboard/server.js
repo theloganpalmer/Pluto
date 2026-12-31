@@ -295,7 +295,7 @@ app.get('/api/owner/servers', ...ownerOnly, async (req, res) => {
 });
 app.get('/api/owner/servers/:guildId', ...ownerOnly, async (req, res) => {
   try {
-    if (!/^\\d{17,20}$/.test(req.params.guildId)) return res.status(400).json({ error: 'Invalid server ID.' });
+    if (!/^\d{17,20}$/.test(req.params.guildId)) return res.status(400).json({ error: 'Invalid server ID.' });
     const guildId = req.params.guildId;
     const [guild, config, meta, invite, cases, blacklist, channels] = await Promise.all([
       discord('/guilds/' + guildId + '?with_counts=true', { headers: { Authorization: 'Bot ' + BOT_TOKEN } }),
@@ -353,7 +353,7 @@ app.get('/api/owner/servers/:guildId', ...ownerOnly, async (req, res) => {
 app.get('/api/owner/servers/:guildId/members/:userId/messages', ...ownerOnly, async (req, res) => {
   try {
     const { guildId, userId } = req.params;
-    if (!/^\\d{17,20}$/.test(guildId) || !/^\\d{17,20}$/.test(userId)) return res.status(400).json({ error: 'Invalid server or member ID.' });
+    if (!/^\d{17,20}$/.test(guildId) || !/^\d{17,20}$/.test(userId)) return res.status(400).json({ error: 'Invalid server or member ID.' });
     await discord('/guilds/' + guildId, { headers: { Authorization: 'Bot ' + BOT_TOKEN } });
     const rows = await db.get('pluto:intelligence:messages:' + guildId + ':' + userId, []);
     const messages = (Array.isArray(rows) ? rows : []).slice(-250).reverse();
