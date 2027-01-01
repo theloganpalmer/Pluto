@@ -421,7 +421,7 @@ local function submitInactivity(player, days, reason)
                 userId = tostring(player.UserId),
                 username = player.Name,
                 reason = reason,
-                until = os.date("!%Y-%m-%dT%H:%M:%SZ", os.time() + days * 86400)
+                ["until"] = os.date("!%Y-%m-%dT%H:%M:%SZ", os.time() + days * 86400)
             })
         })
     end)
