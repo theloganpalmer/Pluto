@@ -356,7 +356,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
           if (item.status === 'scheduled' && Number.isFinite(start) && start > Date.now() && start <= Date.now() + 15 * 60000 && !item.reminderSent) {
             item.reminderSent = true;
             changed = true;
-            if (item.channelId) await discord('/channels/' + item.channelId + '/messages', { method: 'POST', headers: { Authorization: 'Bot ' + botToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ content: 'Reminder: the Roblox ' + item.type.toLowerCase() + ' **' + item.title + '** starts in 15 minutes. Host: ' + item.host + '.' }) }).catch(() => {});
+            if (item.channelId) await discord('/channels/' + item.channelId + '/messages', { method: 'POST', headers: { Authorization: 'Bot ' + botToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ content: 'Reminder: the Roblox ' + item.type.toLowerCase() + ' **' + item.title + '** starts <t:' + Math.floor(start / 1000) + ':R>. Host: ' + item.host + '.' }) }).catch(() => {});
           }
           if (item.status === 'scheduled' && Number.isFinite(start) && start <= Date.now() && !item.startedNoticeSent) {
             item.status = 'in_progress';
