@@ -55,6 +55,7 @@ const VerificationConfigSchema = z
     mode: z.enum(['general', 'roblox', 'both']).optional(),
     lockdownEnabled: z.boolean().optional(),
     logChannelId: z.string().nullable().optional(),
+    panels: z.array(z.object({id:z.string(),enabled:z.boolean().default(true),mode:z.enum(['general','roblox','both']).default('general'),provider:z.enum(['discord_oauth2','roblox_oauth2']).optional(),channelId:z.string().nullable().optional(),messageId:z.string().nullable().optional(),roleId:z.string().optional(),logChannelId:z.string().nullable().optional(),message:z.string().optional(),createdAt:z.string().optional()})).default([]).optional(),
     autoVerify: AutoVerifyConfigSchema
   })
   .optional();
