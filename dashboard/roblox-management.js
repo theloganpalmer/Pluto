@@ -251,6 +251,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     const endDate = String(req.body?.endDate || '');
     const reason = safeText(req.body?.reason, 500);
     const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z')) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
+    const type = ['inactivity', 'loa', 'time_off'].includes(req.body?.type) ? req.body.type : 'inactivity';
     if (!username || !validDate(startDate) || !validDate(endDate) || endDate < startDate || !reason) return json(res, 400, { error: 'Provide a Roblox username, valid date range and reason.' });
     if (Date.parse(startDate + 'T00:00:00Z') < Date.parse(new Date().toISOString().slice(0, 10) + 'T00:00:00Z')) return json(res, 400, { error: 'The start date cannot be in the past.' });
     const lookup = await fetch('https://users.roblox.com/v1/usernames/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usernames: [username], excludeBannedUsers: true }) });
@@ -258,10 +259,10 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     const userId = String(result.data?.[0]?.id || '');
     if (!validId(userId)) return json(res, 404, { error: 'Roblox could not find that username.' });
     const state = await stateFor(guildId);
-    const notice = { id: crypto.randomUUID(), userId, robloxUserId: userId, username: safeText(result.data[0].name || username, 40), reason, startDate, endDate, until: new Date(endDate + 'T23:59:59Z').toISOString(), status: 'pending', submittedAt: new Date().toISOString(), submittedBy: session.user.id, reviewedAt: null, reviewerId: null };
+    const notice = { id: crypto.randomUUID(), userId, robloxUserId: userId, username: safeText(result.data[0].name || username, 40), type, reason, startDate, endDate, until: new Date(endDate + 'T23:59:59Z').toISOString(), status: 'pending', submittedAt: new Date().toISOString(), submittedBy: session.user.id, reviewedAt: null, reviewerId: null };
     state.inactivityNotices.unshift(notice);
     state.inactivityNotices = state.inactivityNotices.slice(0, 200);
-    await audit(guildId, state, 'inactivity_submitted', 'Inactivity request submitted for ' + notice.username + ' from ' + startDate + ' to ' + endDate + '. Reason: ' + reason, session.user, userId);
+    await audit(guildId, state, 'inactivity_submitted', (type === 'loa' ? 'LOA' : type === 'time_off' ? 'Time off' : 'Inactivity') + ' request submitted for ' + notice.username + ' from ' + startDate + ' to ' + endDate + '. Reason: ' + reason, session.user, userId);
     json(res, 201, { ok: true, notice });
   });
 
@@ -271,6 +272,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     const endDate = String(req.body?.endDate || '');
     const reason = safeText(req.body?.reason, 500);
     const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z')) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
+    const type = ['inactivity', 'loa', 'time_off'].includes(req.body?.type) ? req.body.type : 'inactivity';
     if (!username || !validDate(startDate) || !validDate(endDate) || endDate < startDate || !reason) return json(res, 400, { error: 'Provide a staff username, valid date range and reason.' });
     if (Date.parse(startDate + 'T00:00:00Z') < Date.parse(new Date().toISOString().slice(0, 10) + 'T00:00:00Z')) return json(res, 400, { error: 'The start date cannot be in the past.' });
     const lookup = await fetch('https://users.roblox.com/v1/usernames/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usernames: [username], excludeBannedUsers: true }) });
@@ -287,10 +289,10 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     }
     const state = await stateFor(guildId);
     const now = new Date().toISOString();
-    const notice = { id: crypto.randomUUID(), userId, robloxUserId: userId, username: safeText(result.data[0].name || username, 40), reason, startDate, endDate, until: new Date(endDate + 'T23:59:59Z').toISOString(), status: 'approved', submittedAt: now, submittedBy: session.user.id, issuedAt: now, issuedBy: session.user.id, reviewedAt: now, reviewerId: session.user.id, reviewNote: 'Issued by staff.' };
+    const notice = { id: crypto.randomUUID(), userId, robloxUserId: userId, username: safeText(result.data[0].name || username, 40), type, reason, startDate, endDate, until: new Date(endDate + 'T23:59:59Z').toISOString(), status: 'approved', submittedAt: now, submittedBy: session.user.id, issuedAt: now, issuedBy: session.user.id, reviewedAt: now, reviewerId: session.user.id, reviewNote: 'Issued by staff.' };
     state.inactivityNotices.unshift(notice);
     state.inactivityNotices = state.inactivityNotices.slice(0, 200);
-    await audit(guildId, state, 'inactivity_issued', 'Staff inactivity notice issued for ' + notice.username + ' from ' + startDate + ' to ' + endDate + '. Reason: ' + reason, session.user, userId);
+    await audit(guildId, state, 'inactivity_issued', (type === 'loa' ? 'LOA' : type === 'time_off' ? 'Time off' : 'Inactivity') + ' notice issued for ' + notice.username + ' from ' + startDate + ' to ' + endDate + '. Reason: ' + reason, session.user, userId);
     json(res, 201, { ok: true, notice });
   });
 
