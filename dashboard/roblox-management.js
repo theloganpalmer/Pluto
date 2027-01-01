@@ -49,7 +49,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
   }
   const dataKey = guildId => 'pluto:roblox-management:' + guildId;
   const defaults = () => ({
-    activity: { enabled: false, quotaMinutes: 120, heartbeatSeconds: 60, integrationKeyHash: null },
+    activity: { enabled: false, quotaMinutes: 120, minimumRank: 2, heartbeatSeconds: 60, integrationKeyHash: null },
     applications: { enabled: false, title: 'Staff Application', description: '', questions: [], autoRankRoleId: null },
     sessions: [],
     staff: {},
@@ -94,6 +94,8 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       const quota = Number(body.activity.quotaMinutes);
       if (Number.isFinite(quota) && quota >= 0 && quota <= 10080) state.activity.quotaMinutes = Math.floor(quota);
       if (typeof body.activity.enabled === 'boolean') state.activity.enabled = body.activity.enabled;
+      const minimumRank = Number(body.activity.minimumRank);
+      if (Number.isInteger(minimumRank) && minimumRank >= 1 && minimumRank <= 255) state.activity.minimumRank = minimumRank;
     }
     if (body.applications && typeof body.applications === 'object') {
       const form = body.applications;
@@ -110,11 +112,13 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
 
   route('post', '/activity/integration', async (_req, res, guildId, session) => {
     const state = await stateFor(guildId);
+    const connection = await connectionFor(guildId);
+    if (!connection?.groupId) return json(res, 409, { error: 'Connect a Roblox group first.' });
     const key = 'pluto_' + crypto.randomBytes(32).toString('base64url');
     state.activity.integrationKeyHash = crypto.createHash('sha256').update(key).digest('hex');
     state.activity.enabled = true;
     await audit(guildId, state, 'activity_integration_created', 'Generated a new Roblox Studio integration key.', session.user);
-    json(res, 200, { key, script: buildStudioScript(guildId, key, process.env.DASHBOARD_URL || 'https://useplutobot.xyz') });
+    json(res, 200, { key, script: buildStudioScript(guildId, connection.groupId, key, state.activity.minimumRank, process.env.DASHBOARD_URL || 'https://useplutobot.xyz') });
   });
 
   route('post', '/rank', async (req, res, guildId, session) => {
@@ -339,7 +343,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
 
 function stateRoleExists(_state, roleId) { return /^\d{1,20}$/.test(String(roleId || '')); }
 
-function buildStudioScript(guildId, key, baseUrl) {
+function buildStudioScript(guildId, groupId, key, minimumRank, baseUrl) {
   return `-- Pluto Roblox Activity Integration
 -- Place this Script in ServerScriptService. Enable HttpService in Game Settings > Security.
 -- Keep this key private. Rotate it in Pluto if it is exposed.
@@ -347,12 +351,17 @@ local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local ENDPOINT = "${baseUrl}/api/roblox/activity/${guildId}/heartbeat"
 local INTEGRATION_KEY = "${key}"
+local GROUP_ID = ${groupId}
+local MINIMUM_RANK = ${minimumRank}
 local INTERVAL_SECONDS = 60
 
 local function sendHeartbeat()
     local ids = {}
     for _, player in ipairs(Players:GetPlayers()) do
-        table.insert(ids, tostring(player.UserId))
+        local ok, rank = pcall(function() return player:GetRankInGroupAsync(GROUP_ID) end)
+        if ok and rank >= MINIMUM_RANK then
+            table.insert(ids, tostring(player.UserId))
+        end
     end
     local ok, response = pcall(function()
         return HttpService:RequestAsync({
