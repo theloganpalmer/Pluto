@@ -250,7 +250,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     const startDate = String(req.body?.startDate || '');
     const endDate = String(req.body?.endDate || '');
     const reason = safeText(req.body?.reason, 500);
-    const validDate = value => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z')) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
+    const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z')) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
     if (!username || !validDate(startDate) || !validDate(endDate) || endDate < startDate || !reason) return json(res, 400, { error: 'Provide a Roblox username, valid date range and reason.' });
     if (Date.parse(startDate + 'T00:00:00Z') < Date.parse(new Date().toISOString().slice(0, 10) + 'T00:00:00Z')) return json(res, 400, { error: 'The start date cannot be in the past.' });
     const lookup = await fetch('https://users.roblox.com/v1/usernames/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usernames: [username], excludeBannedUsers: true }) });
@@ -270,7 +270,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     const startDate = String(req.body?.startDate || '');
     const endDate = String(req.body?.endDate || '');
     const reason = safeText(req.body?.reason, 500);
-    const validDate = value => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z')) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
+    const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z')) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
     if (!username || !validDate(startDate) || !validDate(endDate) || endDate < startDate || !reason) return json(res, 400, { error: 'Provide a staff username, valid date range and reason.' });
     if (Date.parse(startDate + 'T00:00:00Z') < Date.parse(new Date().toISOString().slice(0, 10) + 'T00:00:00Z')) return json(res, 400, { error: 'The start date cannot be in the past.' });
     const lookup = await fetch('https://users.roblox.com/v1/usernames/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usernames: [username], excludeBannedUsers: true }) });
@@ -279,7 +279,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     if (!validId(userId)) return json(res, 404, { error: 'Roblox could not find that username.' });
     const { record } = await accessFor(guildId);
     const { membership } = await membershipFor(guildId, record.groupId, userId);
-    const roleRef = membership.role?.id || membership.role || membership.roleId || '';
+    const roleRef = membership.role?.id || membership.role?.path || membership.role || membership.roleId || '';
     const roleId = String(roleRef).split('/').filter(Boolean).at(-1);
     const groupRole = (record.roles || []).find(role => String(role.id) === roleId);
     if (!groupRole || Number(groupRole.rank) < Number((await stateFor(guildId)).activity.minimumRank || 2)) {
