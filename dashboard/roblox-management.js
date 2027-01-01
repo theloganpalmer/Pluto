@@ -47,6 +47,19 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     if (!response.ok) throw new Error(body?.message || body?.errors?.[0]?.message || ('Roblox API returned ' + response.status));
     return body;
   }
+  async function membershipFor(guildId, groupId, userId) {
+    const filter = encodeURIComponent("user == 'users/" + userId + "'");
+    const result = await roblox(guildId, '/cloud/v2/groups/' + groupId + '/memberships?maxPageSize=10&filter=' + filter);
+    const membership = result.groupMemberships?.[0];
+    const resourcePath = membership?.path || membership?.name || '';
+    const marker = '/memberships/';
+    const markerIndex = String(resourcePath).lastIndexOf(marker);
+    const membershipId = markerIndex >= 0 ? String(resourcePath).slice(markerIndex + marker.length) : '';
+    if (!membership || !membershipId || membershipId.includes('/')) {
+      throw new Error('That Roblox user is not a member of the connected group, or Roblox did not return a membership ID.');
+    }
+    return { membership, membershipId };
+  }
   const dataKey = guildId => 'pluto:roblox-management:' + guildId;
   const defaults = () => ({
     activity: { enabled: false, quotaMinutes: 120, minimumRank: 2, heartbeatSeconds: 60, integrationKeyHash: null },
@@ -194,7 +207,8 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       targetId = String(result.data?.[0]?.id || '');
       if (!validId(targetId)) return json(res, 404, { error: 'Roblox could not find that username.' });
     }
-    const result = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(targetId) + ':assignRole', { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + roleId }) });
+    const { membershipId } = await membershipFor(guildId, record.groupId, targetId);
+    const result = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(membershipId) + ':assignRole', { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + roleId }) });
     await syncDiscordRolesForRobloxUser(guildId, targetId, roleId).catch(error => console.warn('[Roblox role bind sync]', error.message));
     const staff = state.staff[targetId] || { warnings: [], notes: [], rankHistory: [] };
     staff.rankHistory = staff.rankHistory || [];
@@ -242,7 +256,8 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
         if (validId(targetId)) item.robloxUserId = targetId;
       }
       if (role && validId(targetId)) {
-        await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(targetId) + ':assignRole', { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id }) });
+        const { membershipId } = await membershipFor(guildId, record.groupId, targetId);
+        await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(membershipId) + ':assignRole', { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id }) });
         await syncDiscordRolesForRobloxUser(guildId, targetId, role.id).catch(error => console.warn('[Roblox application role bind sync]', error.message));
         const profile = state.staff[targetId] || { warnings: [], notes: [], rankHistory: [] };
         profile.rankHistory = profile.rankHistory || [];
@@ -358,10 +373,8 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       if (!validId(robloxUserId)) return json(res, 400, { error: 'Roblox could not verify that username. Check the spelling and try again.' });
       if (Number(state.applications.minimumRank || 0) > 0) {
         const { record } = await accessFor(guildId);
-        const filter = encodeURIComponent("user == 'users/" + robloxUserId + "'");
-        const membershipList = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships?maxPageSize=10&filter=' + filter);
-        const membership = membershipList.groupMemberships?.[0];
-        const rolePaths = [...(Array.isArray(membership?.roles) ? membership.roles : []), ...(membership?.role ? [membership.role] : [])].map(item => typeof item === 'string' ? item : item.path || item.role || '');
+        const { membership } = await membershipFor(guildId, record.groupId, robloxUserId);
+        const rolePaths = [...(Array.isArray(membership.roles) ? membership.roles : []), ...(membership.role ? [membership.role] : [])].map(item => typeof item === 'string' ? item : item.path || item.role || '');
         const currentRole = (record.roles || []).find(role => rolePaths.some(path => String(path).endsWith('/' + role.id)));
         if (!currentRole || Number(currentRole.rank || 0) < Number(state.applications.minimumRank)) return json(res, 403, { error: 'You do not meet the minimum Roblox group rank required for this application.' });
       }
