@@ -363,3 +363,124 @@ body{background:var(--canvas);color:var(--ink)}
 
 /* Roblox Management workspace */
 .roblox-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 24px;padding:8px;border:1px solid #eee8f4;border-radius:15px;background:#fff;width:fit-content;max-width:100%}.roblox-tabs .mini.active{background:#eee7fa;border-color:#cdbce8;color:#65479a;box-shadow:inset 0 0 0 1px #e1d5f0}.workspace-main .platform-card{display:block;text-align:left;width:100%;cursor:pointer;color:inherit;background:#fff}.workspace-main .platform-card b{display:block}.workspace-main .platform-card p{margin:8px 0 14px;color:#837b8f;line-height:1.6}.code-panel{white-space:pre-wrap;overflow:auto;max-height:440px;padding:18px;border:1px solid #e9e2f0;border-radius:13px;background:#f8f6fb;color:#463a58;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace}.application-row{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:18px 0;border-bottom:1px solid #f0edf4}.application-row:last-child{border-bottom:0}.application-row p{margin:8px 0;line-height:1.6}.application-row .tag{margin-left:10px}.bind-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;margin:10px 0}.bind-row select,.workspace-main #app-auto-rank,.workspace-main #session-type{min-width:0}.workspace-main .field-label{display:block;margin:16px 0 8px;color:#62566f;font-size:12px;font-weight:700}.workspace-main .roblox-disconnect{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-top:22px}.workspace-main .roblox-disconnect p{margin:7px 0 0;color:#8b8296;font-size:12px}.workspace-main .roblox-group-panel input,.workspace-main .panel input:not([type=checkbox]),.workspace-main .panel textarea,.workspace-main .panel select{max-width:100%}.workspace-main .panel textarea{width:100%;box-sizing:border-box;border:1px solid #e9e3ef;border-radius:11px;padding:12px;background:#fff;color:#3b3246;font:inherit;margin:8px 0}.workspace-main .save{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.workspace-main .save a.mini{text-decoration:none}.workspace-main .panel input[type=checkbox]{accent-color:#8e72c7}@media(max-width:680px){.bind-row{grid-template-columns:1fr}.application-row{flex-direction:column}.roblox-tabs{width:auto}.workspace-main .roblox-disconnect{align-items:flex-start;flex-direction:column}}
+
+
+/* Mobile-first interaction pass: keep every dashboard action reachable on touch screens. */
+@media(max-width:760px){
+  html,body{width:100%;max-width:100%;overflow-x:hidden}
+  body{font-size:14px}
+  .workspace-topbar{
+    position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;
+    gap:10px 12px;padding:12px 14px 0;min-width:0
+  }
+  .workspace-topbar .brand{grid-column:1;grid-row:1;gap:8px;min-width:0;margin:0}
+  .workspace-topbar .brand i{width:32px;height:32px;flex:0 0 32px;border-radius:9px}
+  .brand-word{font-size:21px}
+  .workspace-topbar .brand small{display:none}
+  .topbar-user{grid-column:2;grid-row:1;gap:7px;padding-left:10px;border-left:0}
+  .topbar-user .connected{display:none}
+  .topbar-user b{display:none}
+  .topbar-user img{width:30px;height:30px}
+  .topbar-user button{width:36px;height:36px}
+  .workspace-switch{grid-column:1/-1;grid-row:2;width:100%;max-width:none;gap:5px}
+  .workspace-switch label{font-size:9px}
+  .workspace-switch select{width:100%;min-height:44px;padding:10px 36px 10px 12px;font-size:13px}
+  .workspace-topbar nav{
+    grid-column:1/-1;grid-row:3;display:flex;align-items:stretch;gap:5px;
+    width:calc(100% + 28px);min-width:0;margin:0 -14px;padding:0 14px 7px;
+    overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;
+    -webkit-overflow-scrolling:touch;scrollbar-width:thin;
+    border-top:1px solid #f0edf4
+  }
+  .workspace-topbar nav button{
+    flex:0 0 auto;align-self:stretch;min-height:48px;padding:0 13px;
+    font-size:12px;white-space:nowrap
+  }
+  .workspace-topbar nav button.active:after{right:10px;left:10px}
+  .workspace-main{width:100%;min-width:0;padding:0 16px}
+  .workspace-heading{
+    min-width:0;align-items:flex-start;flex-direction:column;justify-content:center;
+    gap:15px;padding:23px 0;min-height:0
+  }
+  .workspace-heading>div:first-child{min-width:0;width:100%}
+  .workspace-heading .eyebrow{font-size:9px;line-height:1.5;letter-spacing:1.2px}
+  .workspace-heading h1{font-size:clamp(24px,7vw,30px);line-height:1.12;overflow-wrap:anywhere}
+  .workspace-heading .header-actions{
+    display:flex;width:100%;min-width:0;align-items:stretch;justify-content:flex-start;
+    gap:8px;flex-wrap:wrap
+  }
+  .workspace-heading .header-actions>a{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-height:42px;padding:9px 12px;font-size:11px;line-height:1.25;
+    white-space:normal;text-align:center
+  }
+  .workspace-heading .live{align-self:center;padding:7px 0;font-size:10px}
+  .workspace-main #content{width:100%;min-width:0;padding:22px 0 38px}
+  .workspace-main #content>*{min-width:0;max-width:100%}
+  .workspace-main .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .workspace-main .card{min-width:0;min-height:105px;padding:15px}
+  .workspace-main .card strong{font-size:25px;overflow-wrap:anywhere}
+  .workspace-main .card label{font-size:9px;letter-spacing:.6px}
+  .workspace-main .head{align-items:flex-start;flex-direction:column;gap:8px;margin:25px 0 12px}
+  .workspace-main .head>div{min-width:0;width:100%}
+  .workspace-main .panel{width:100%;min-width:0;max-width:100%;padding:15px;overflow-x:auto}
+  .workspace-main .panel>*{max-width:100%}
+  .workspace-main .table{width:max-content;min-width:100%;font-size:11px}
+  .workspace-main .table th,.workspace-main .table td{padding:11px 9px}
+  .workspace-main .command-grid{grid-template-columns:1fr}
+  .workspace-main .command{min-width:0;padding:16px}
+  .workspace-main .settings-layout{grid-template-columns:minmax(0,1fr);gap:12px}
+  .workspace-main .settings-index{
+    position:static;display:flex;flex-direction:row;gap:5px;width:100%;
+    overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;
+    scrollbar-width:thin
+  }
+  .workspace-main .settings-index a{flex:0 0 auto;white-space:nowrap;padding:11px}
+  .workspace-main .settings-main{min-width:0;width:100%}
+  .workspace-main .settings-main .panel{padding:16px}
+  .workspace-main .settings-main .setting{grid-template-columns:minmax(0,1fr);gap:8px}
+  .workspace-main .settings-main .setting input:not(.switch),
+  .workspace-main .settings-main .setting select{width:100%;max-width:none;min-height:44px}
+  .workspace-main input:not([type=checkbox]):not([type=radio]),
+  .workspace-main select,.workspace-main textarea{
+    width:100%;max-width:100%;min-width:0;min-height:44px;
+    font-size:16px
+  }
+  .workspace-main textarea{min-height:110px}
+  .workspace-main button,.workspace-main .mini,.workspace-main a.mini{
+    min-height:42px;max-width:100%;touch-action:manipulation
+  }
+  .workspace-main .save{width:100%;align-items:stretch}
+  .workspace-main .save>*{max-width:100%}
+  .workspace-main .roblox-tabs{
+    display:flex;flex-wrap:nowrap;align-items:stretch;width:calc(100% + 2px);
+    max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;
+    -webkit-overflow-scrolling:touch;scrollbar-width:thin;padding:6px;gap:5px
+  }
+  .workspace-main .roblox-tabs>*{flex:0 0 auto;white-space:nowrap}
+  .workspace-main .roblox-modules{grid-template-columns:1fr}
+  .workspace-main .bind-row{grid-template-columns:minmax(0,1fr)}
+  .workspace-main .application-row{align-items:stretch;flex-direction:column;gap:10px}
+  .workspace-main .application-row>div{min-width:0;width:100%}
+  .workspace-main .roblox-disconnect{align-items:stretch;flex-direction:column}
+  .workspace-main .code-panel{max-width:100%;max-height:360px;overflow:auto;white-space:pre}
+  .workspace-main pre{max-width:100%;overflow:auto}
+  .workspace-main .search{width:100%;max-width:100%;min-height:44px;font-size:16px}
+  .workspace-main .settings-index,.workspace-main .roblox-tabs{scroll-snap-type:x proximity}
+  .workspace-main .settings-index a,.workspace-main .roblox-tabs>*{scroll-snap-align:start}
+  .workspace-main footer{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+}
+@media(max-width:430px){
+  .workspace-topbar{padding-right:12px;padding-left:12px}
+  .workspace-topbar nav{width:calc(100% + 24px);margin-right:-12px;margin-left:-12px;padding-right:12px;padding-left:12px}
+  .workspace-main{padding-right:13px;padding-left:13px}
+  .workspace-heading .header-actions>a{flex:1 1 calc(50% - 8px)}
+  .workspace-main .cards{grid-template-columns:1fr}
+  .workspace-main .card{min-height:96px}
+  .workspace-main .panel{padding:13px}
+  .workspace-main .roblox-hero{padding:16px}
+}
+@media(hover:none){
+  .workspace-main .card:hover,.workspace-main .command:hover,
+  .workspace-main .roblox-modules .panel:hover{transform:none;box-shadow:0 2px 8px rgba(53,38,77,.025)}
+}
