@@ -169,10 +169,24 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     item.reviewerNote = safeText(req.body?.note, 500);
     await db.set('pluto:roblox-applications:' + guildId, rows);
     const state = await stateFor(guildId);
-    if (status === 'accepted' && state.applications.autoRankRoleId && item.robloxUserId) {
+    if (status === 'accepted' && state.applications.autoRankRoleId) {
       const { record } = await accessFor(guildId);
       const role = (record.roles || []).find(r => String(r.id) === String(state.applications.autoRankRoleId));
-      if (role) await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(item.robloxUserId) + ':assignRole', { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id }) });
+      let targetId = item.robloxUserId;
+      if (!targetId) {
+        const lookup = await fetch('https://users.roblox.com/v1/usernames/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usernames: [item.username], excludeBannedUsers: true }) });
+        const result = await lookup.json().catch(() => ({}));
+        targetId = String(result.data?.[0]?.id || '');
+        if (validId(targetId)) item.robloxUserId = targetId;
+      }
+      if (role && validId(targetId)) {
+        await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(targetId) + ':assignRole', { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id }) });
+        const profile = state.staff[targetId] || { warnings: [], notes: [], rankHistory: [] };
+        profile.rankHistory = profile.rankHistory || [];
+        profile.rankHistory.unshift({ roleId: String(role.id), roleName: role.name, changedAt: new Date().toISOString(), changedBy: session.user.id, source: 'application' });
+        state.staff[targetId] = profile;
+        await db.set('pluto:roblox-applications:' + guildId, rows);
+      }
     }
     await audit(guildId, state, 'application_' + status, 'Reviewed application from ' + item.username + '.', session.user);
     json(res, 200, { ok: true, application: item });
@@ -276,6 +290,30 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       json(res, 201, { ok: true, message: 'Your application has been submitted.' });
     } catch (error) { console.error('[Roblox public application]', error.message); json(res, 500, { error: 'Could not submit your application.' }); }
   });
+
+  const reminderTimer = setInterval(async () => {
+    try {
+      const keys = await db.list('pluto:roblox-management:');
+      for (const key of keys) {
+        const guildId = key.split(':').at(-1);
+        if (!validId(guildId)) continue;
+        const state = await stateFor(guildId);
+        let changed = false;
+        for (const item of state.sessions) {
+          const start = new Date(item.startsAt).getTime();
+          if (item.status === 'scheduled' && Number.isFinite(start) && start <= Date.now() && !item.startedNoticeSent) {
+            item.status = 'in_progress';
+            item.startedNoticeSent = true;
+            changed = true;
+            if (item.channelId) await discord('/channels/' + item.channelId + '/messages', { method: 'POST', headers: { Authorization: 'Bot ' + botToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ content: 'The Roblox ' + item.type.toLowerCase() + ' **' + item.title + '** is starting now. Host: ' + item.host + '.' }) }).catch(() => {});
+          }
+          if (item.status === 'in_progress' && Number.isFinite(start) && start <= Date.now() - 2 * 60 * 60 * 1000) { item.status = 'completed'; changed = true; }
+        }
+        if (changed) await save(guildId, state);
+      }
+    } catch (error) { console.warn('[Roblox session scheduler]', error.message); }
+  }, 60000);
+  reminderTimer.unref?.();
 
   app.post('/api/roblox/activity/:guildId/heartbeat', async (req, res) => {
     try {
