@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const state = { guilds: [], guildId: null, data: null, commands: [], page: 'overview', channels: [], roles: [], joinRoles: [], channelsLoaded: false, rolesLoaded: false, settingsLoading: false };
+const state = { roblox: null, guilds: [], guildId: null, data: null, commands: [], page: 'overview', channels: [], roles: [], joinRoles: [], channelsLoaded: false, rolesLoaded: false, settingsLoading: false };
 const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date = value => { const d = new Date(value); return value && !isNaN(d) ? d.toLocaleString() : 'Unknown'; };
 async function api(url, options) {
@@ -17,7 +17,7 @@ function heading(title,subtitle,action){ return '<div class="head"><div><h2>'+ti
 async function loadGuild(){ state.data=await api('/api/guilds/'+state.guildId+'/data');state.joinRoles=state.data.joinRoles||[];render(); }
 function page(name){
  state.page=name;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
- const titles={overview:'Overview',commands:'Command catalogue',moderation:'Moderation',settings:'Server settings'};
+ const titles={overview:'Overview',commands:'Command catalogue',moderation:'Moderation',settings:'Server settings',roblox:'Roblox Management'};
  $('#title').textContent=titles[name];$('#crumb').textContent=name.toUpperCase();render();$('#content').classList.remove('page-enter');void $('#content').offsetWidth;$('#content').classList.add('page-enter');
 }
 function overview(){
@@ -92,14 +92,37 @@ async function settings(){
   catch(e){toast(e.message);}finally{b.disabled=false;b.textContent='Save join roles';}
  });
 }
-function render(){if(!state.data)return;if(state.page==='overview')overview();if(state.page==='commands')commands();if(state.page==='moderation')moderation();if(state.page==='settings')settings();}
+
+async function robloxManagement(){
+ $('#content').innerHTML=heading('Roblox community management','Connect a Roblox account with group access to start managing your community.')+'<div class="panel loading-panel"><span class="loader"></span><p>Checking your Roblox connection…</p></div>';
+ try{
+  const data=await api('/api/guilds/'+state.guildId+'/roblox');state.roblox=data;
+  if(!data.connected){
+   $('#content').innerHTML=heading('Roblox Management','Bring your Roblox group and Discord server together.')+
+   '<div class="roblox-hero"><div><span class="tag">ROBLOX INTEGRATION</span><h2>One place for your Roblox community.</h2><p>Connect the Roblox account that manages your group. Pluto will use the permissions you approve to load your group and its roles.</p><button class="action-button" id="connect-roblox">Connect Roblox account</button><small>Secure Roblox OAuth 2.0 · Your password is never shared with Pluto</small></div><div class="roblox-mark">R</div></div>'+
+   '<div class="roblox-modules"><article class="panel"><b>Activity Management</b><p>Staff sessions, minutes, quotas and leaderboards.</p><span class="tag">Setup after group connection</span></article><article class="panel"><b>Ranking Center</b><p>Manage group roles with permission checks and audit history.</p><span class="tag">Setup after group connection</span></article><article class="panel"><b>Applications</b><p>Build applications, review submissions and approve candidates.</p><span class="tag">Module setup</span></article><article class="panel"><b>Sessions</b><p>Schedule trainings, shifts and interviews with attendance.</p><span class="tag">Module setup</span></article><article class="panel"><b>Staff Management</b><p>Profiles, activity, rank history, warnings and inactivity.</p><span class="tag">Module setup</span></article><article class="panel"><b>Role Binds</b><p>Sync Roblox group ranks to Discord roles.</p><span class="tag">Setup after group connection</span></article></div>';
+   $('#connect-roblox').addEventListener('click',async()=>{const b=$('#connect-roblox');b.disabled=true;b.textContent='Opening Roblox…';try{const out=await api('/api/guilds/'+state.guildId+'/roblox/connect',{method:'POST'});location.href=out.url;}catch(e){toast(e.message);b.disabled=false;b.textContent='Connect Roblox account';}});
+   return;
+  }
+  const account=data.account||{},group=data.group;
+  $('#content').innerHTML=heading('Roblox Management','Your Roblox account is securely connected to this Discord server.')+
+  '<div class="cards">'+stat('Roblox account',esc(account.username||'Connected'),esc(account.displayName||''))+stat('Group connection',group?esc(group.name):'Not selected',group?'Group ID '+esc(group.id):'Add the group you want Pluto to manage')+stat('Authorization','Active','OAuth 2.0 group access')+'</div>'+
+  '<div class="panel roblox-group-panel"><h3>Connect a Roblox group</h3><p>Enter the group ID. Pluto will verify access and load the group roles available to your authorized account.</p><div class="roblox-group-form"><input id="roblox-group-id" inputmode="numeric" placeholder="Roblox group ID" value="'+esc(group?.id||'')+'"><button id="load-roblox-group" class="action-button">Connect group</button></div><div id="roblox-group-result" class="subtle">'+(group?'Connected to '+esc(group.name):'No group selected yet.')+'</div></div>'+
+  '<div class="roblox-modules"><article class="panel"><b>Activity Management</b><p>Staff sessions, minutes, quotas and leaderboards.</p><span class="tag">Next setup module</span></article><article class="panel"><b>Ranking Center</b><p>Group roles and authorized rank management.</p><span class="tag">Group access ready</span></article><article class="panel"><b>Applications</b><p>Custom questions, reviews and applicant decisions.</p><span class="tag">Next setup module</span></article><article class="panel"><b>Sessions</b><p>Trainings, shifts, interviews and attendance.</p><span class="tag">Next setup module</span></article><article class="panel"><b>Staff Management</b><p>Profiles, activity, rank history and warnings.</p><span class="tag">Next setup module</span></article><article class="panel"><b>Role Binds</b><p>Map Roblox group ranks to Discord roles.</p><span class="tag">Next setup module</span></article></div>'+
+  '<div class="panel roblox-disconnect"><div><b>Roblox authorization</b><p>Disconnecting revokes Pluto’s stored group access for this server.</p></div><button class="mini danger" id="disconnect-roblox">Disconnect</button></div>';
+  $('#load-roblox-group').addEventListener('click',async()=>{const b=$('#load-roblox-group'),result=$('#roblox-group-result');b.disabled=true;b.textContent='Checking group…';result.textContent='Verifying your group access with Roblox…';try{const out=await api('/api/guilds/'+state.guildId+'/roblox/group',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({groupId:$('#roblox-group-id').value.trim()})});result.textContent='Connected to '+out.group.name+'. '+out.roles.length+' group roles loaded.';toast('Roblox group connected.');await robloxManagement();}catch(e){result.textContent=e.message;toast(e.message);}finally{b.disabled=false;b.textContent='Connect group';}});
+  $('#disconnect-roblox').addEventListener('click',async()=>{if(!confirm('Disconnect Roblox group access for this server?'))return;try{await api('/api/guilds/'+state.guildId+'/roblox',{method:'DELETE'});toast('Roblox access disconnected.');await robloxManagement();}catch(e){toast(e.message);}});
+ }catch(e){$('#content').innerHTML=heading('Roblox Management','We could not load the Roblox connection.')+'<div class="panel error-panel">'+esc(e.message)+'</div>';}
+}
+
+function render(){if(!state.data)return;if(state.page==='overview')overview();if(state.page==='commands')commands();if(state.page==='moderation')moderation();if(state.page==='settings')settings();if(state.page==='roblox')robloxManagement();}
 async function boot(){
  try{
   const [me,commandData]=await Promise.all([api('/api/me'),api('/api/commands')]);
   state.guilds=me.guilds;state.commands=commandData.commands;
   $('#username').textContent=me.user.global_name||me.user.username;$('#avatar').src=me.user.avatarUrl;
   if(!state.guilds.length){showApp();$('#content').innerHTML='<div class="panel empty">No servers found where you have Manage Server permission and Pluto is installed.</div>';return;}
-  state.guildId=state.guilds[0].id;$('#guild').innerHTML=state.guilds.map(g=>'<option value="'+g.id+'">'+esc(g.name)+'</option>').join('');
+  state.guildId=state.guilds.find(g=>g.id===new URLSearchParams(location.search).get('guild'))?.id||state.guilds[0].id;$('#guild').innerHTML=state.guilds.map(g=>'<option value="'+g.id+'">'+esc(g.name)+'</option>').join('');
   showApp();await loadGuild();
  }catch(e){if(e.status===401){showLogin();return;}showApp();$('#content').innerHTML='<div class="panel error-panel"><h3>Could not load your dashboard</h3><p>'+esc(e.message||'A temporary connection issue occurred.')+'</p><button class="action-button" id="retry-dashboard">Try again</button></div>';$('#retry-dashboard')?.addEventListener('click',boot);}
 }
