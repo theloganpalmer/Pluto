@@ -788,6 +788,7 @@ app.post('/api/guilds/:guildId/roblox/group', requireSession, authorizeGuild, as
       const iv = crypto.randomBytes(12), cipher = crypto.createCipheriv('aes-256-gcm', secret, iv);
       const encrypted = Buffer.concat([cipher.update(JSON.stringify(token), 'utf8'), cipher.final()]);
       record.token = { version: 1, iv: iv.toString('base64url'), tag: cipher.getAuthTag().toString('base64url'), data: encrypted.toString('base64url') };
+      await db.set(key, record);
     }
     const roles = [];
     let pageToken = null, roleBody = {};
