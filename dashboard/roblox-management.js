@@ -471,6 +471,7 @@ local ENDPOINT = "${baseUrl}/api/roblox/activity/${guildId}/heartbeat"
 local INACTIVITY_ENDPOINT = "${baseUrl}/api/roblox/activity/${guildId}/inactivity"
 local ATTENDANCE_ENDPOINT = "${baseUrl}/api/roblox/activity/${guildId}/session-attendance"
 local APPLICATION_ENDPOINT = "${baseUrl}/api/roblox/apply/${guildId}/${applicationToken}"
+local APPLICATION_TOKEN = "${applicationToken}"
 local INTEGRATION_KEY = "${key}"
 local GROUP_ID = ${groupId}
 local MINIMUM_RANK = ${minimumRank}
