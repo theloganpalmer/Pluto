@@ -61,31 +61,36 @@ export default {
     const role = (record.roles || []).find(item => String(item.id) === String(roleId));
     if (!role) return interaction.reply({ content: 'That Roblox role ID is not in the connected group role list. Refresh group roles in the dashboard.', flags: MessageFlags.Ephemeral });
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    let userId = username;
-    if (!validId(userId)) {
-      const lookup = await fetch('https://users.roblox.com/v1/usernames/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usernames: [username], excludeBannedUsers: true }) });
-      const result = await lookup.json().catch(() => ({}));
-      userId = String(result.data?.[0]?.id || '');
-      if (!validId(userId)) return interaction.editReply({ content: 'Roblox could not find that username.' });
+    try {
+      let userId = username;
+      if (!validId(userId)) {
+        const lookup = await fetch('https://users.roblox.com/v1/usernames/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usernames: [username], excludeBannedUsers: true }) });
+        const result = await lookup.json().catch(() => ({}));
+        userId = String(result.data?.[0]?.id || '');
+        if (!validId(userId)) return interaction.editReply({ content: 'Roblox could not find that username.' });
+      }
+      const accessToken = await groupToken(record);
+      await robloxFetch('/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(userId) + ':assignRole', accessToken, { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id }) });
+      await client.db.set(connectionKey(guildId), record);
+      const link = await client.db.get('pluto:roblox-link:roblox:' + userId, null);
+      for (const bind of management.roleBinds || []) {
+        if (!link?.discordId) break;
+        const method = String(bind.robloxRoleId) === String(role.id) ? 'PUT' : 'DELETE';
+        await fetch('https://discord.com/api/v10/guilds/' + guildId + '/members/' + link.discordId + '/roles/' + bind.discordRoleId, { method, headers: { Authorization: 'Bot ' + (process.env.DISCORD_TOKEN || process.env.TOKEN) } }).catch(() => {});
+      }
+      management.staff ||= {};
+      const staff = management.staff[userId] || { warnings: [], notes: [], rankHistory: [] };
+      staff.rankHistory ||= [];
+      staff.rankHistory.unshift({ roleId: String(role.id), roleName: role.name, changedAt: new Date().toISOString(), changedBy: interaction.user.id, source: 'discord' });
+      management.staff[userId] = staff;
+      management.audit ||= [];
+      management.audit.unshift({ id: crypto.randomUUID(), action: 'rank_changed', detail: 'Assigned ' + role.name + ' to Roblox user ' + userId + '.', actor: interaction.user.id, at: new Date().toISOString() });
+      management.audit = management.audit.slice(0, 200);
+      await client.db.set(managementKey(guildId), management);
+      return interaction.editReply({ content: 'Updated Roblox user ' + username + ' to **' + role.name + '** in **' + (record.groupName || 'the connected group') + '**.' });
+    } catch (error) {
+      console.error('[Roblox Rank Command]', error);
+      return interaction.editReply({ content: 'Could not update the Roblox rank: ' + String(error.message || 'Unknown error').slice(0, 300) });
     }
-    const accessToken = await groupToken(record);
-    await robloxFetch('/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(userId) + ':assignRole', accessToken, { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id }) });
-    await client.db.set(connectionKey(guildId), record);
-    const link = await client.db.get('pluto:roblox-link:roblox:' + userId, null);
-    for (const bind of management.roleBinds || []) {
-      if (!link?.discordId) break;
-      const method = String(bind.robloxRoleId) === String(role.id) ? 'PUT' : 'DELETE';
-      await fetch('https://discord.com/api/v10/guilds/' + guildId + '/members/' + link.discordId + '/roles/' + bind.discordRoleId, { method, headers: { Authorization: 'Bot ' + (process.env.DISCORD_TOKEN || process.env.TOKEN) } }).catch(() => {});
-    }
-    management.staff ||= {};
-    const staff = management.staff[userId] || { warnings: [], notes: [], rankHistory: [] };
-    staff.rankHistory ||= [];
-    staff.rankHistory.unshift({ roleId: String(role.id), roleName: role.name, changedAt: new Date().toISOString(), changedBy: interaction.user.id, source: 'discord' });
-    management.staff[userId] = staff;
-    management.audit ||= [];
-    management.audit.unshift({ id: crypto.randomUUID(), action: 'rank_changed', detail: 'Assigned ' + role.name + ' to Roblox user ' + userId + '.', actor: interaction.user.id, at: new Date().toISOString() });
-    management.audit = management.audit.slice(0, 200);
-    await client.db.set(managementKey(guildId), management);
-    return interaction.editReply({ content: 'Updated Roblox user ' + username + ' to **' + role.name + '** in **' + (record.groupName || 'the connected group') + '**.' });
   }
 };
