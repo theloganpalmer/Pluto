@@ -402,8 +402,10 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
         const { record } = await accessFor(guildId);
         const { membership } = await membershipFor(guildId, record.groupId, robloxUserId);
         const rolePaths = [...(Array.isArray(membership.roles) ? membership.roles : []), ...(membership.role ? [membership.role] : [])].map(item => typeof item === 'string' ? item : item.path || item.role || '');
-        const currentRole = (record.roles || []).find(role => rolePaths.some(path => String(path).endsWith('/' + role.id)));
-        if (!currentRole || Number(currentRole.rank || 0) < Number(state.applications.minimumRank)) return json(res, 403, { error: 'You do not meet the minimum Roblox group rank required for this application.' });
+        const highestRank = (record.roles || [])
+          .filter(role => rolePaths.some(path => String(path).endsWith('/' + role.id)))
+          .reduce((highest, role) => Math.max(highest, Number(role.rank) || 0), 0);
+        if (highestRank < Number(state.applications.minimumRank)) return json(res, 403, { error: 'You do not meet the minimum Roblox group rank required for this application.' });
       }
       const rows = await db.get('pluto:roblox-applications:' + guildId, []);
       rows.push({ id: crypto.randomUUID(), username, robloxUserId, answers, status: 'pending', submittedAt: new Date().toISOString(), reviewedAt: null, reviewerId: null, reviewerNote: '' });
