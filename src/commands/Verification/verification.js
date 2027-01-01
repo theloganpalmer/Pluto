@@ -35,7 +35,7 @@ export default {
    if(!me.permissions.has(PermissionFlagsBits.ManageChannels)) throw createError('Manage Channels missing',ErrorTypes.PERMISSION,'Pluto needs Manage Channels permission to restrict the server to the verification channel until members are verified.');
    const message=interaction.options.getString('message')||'Verify your Discord account to receive access to the server.';
    await InteractionHelper.safeDefer(interaction);
-   const panel=await channel.send({embeds:[createEmbed({title:'Server Verification',description:message,color:getColor('success')})],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('pluto_verify_oauth').setLabel('Verify with Discord').setStyle(ButtonStyle.Success).setEmoji('✅'))]});
+   const panel=await channel.send({embeds:[createEmbed({title:'Server Verification',description:message,color:getColor('success')})],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('pluto_verify_oauth').setLabel(mode==='general'?'Verify':'Verify with Roblox').setStyle(ButtonStyle.Success).setEmoji('✅'))]});
    const verificationConfig={enabled:true,mode,provider:mode==='general'?'discord_oauth2':'roblox_oauth2',channelId:channel.id,messageId:panel.id,roleId:role.id,logChannelId:logChannel?.id||null,message,lockdownEnabled:true};
    const lockedChannels=await applyVerificationGuildLock(interaction.guild,verificationConfig);
    config.verification=verificationConfig;
