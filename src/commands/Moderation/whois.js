@@ -28,6 +28,7 @@ export default {
         { name: 'Roblox User ID', value: roblox?.robloxId || 'Not linked', inline: true },
         { name: 'Roblox Account Created', value: roblox?.accountCreatedAt ? '<t:' + Math.floor(roblox.accountCreatedAt) + ':F>' : 'Unavailable', inline: true },
         { name: 'Roblox Linked', value: roblox?.linkedAt ? '<t:' + Math.floor(new Date(roblox.linkedAt).getTime() / 1000) + ':R>' : 'Not linked', inline: true },
+        { name: 'Roblox Avatar', value: roblox?.picture ? '[View avatar](' + roblox.picture + ')' : 'Unavailable', inline: true },
       ).setFooter({ text: 'Pluto ✦' }).setTimestamp();
     return interaction.editReply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   },
