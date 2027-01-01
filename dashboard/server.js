@@ -240,7 +240,8 @@ app.get('/roblox/start', async (req, res) => {
     }
     const cfg = await db.get('guild:' + state.guildId + ':config', {});
     const verification = cfg?.verification;
-    if (!verification?.enabled || !['roblox', 'both'].includes(verification.mode || 'general')) {
+    const panel = state.panelId ? (verification?.panels || []).find(item => item.id === state.panelId && item.enabled !== false) : verification;
+    if (!verification?.enabled || !panel || !['roblox', 'both'].includes(panel.mode || 'general')) {
       return res.status(403).send(verificationPage('Verification unavailable', 'This server is no longer configured for Roblox verification. Return to Discord and contact server staff.'));
     }
     const clientId = process.env.ROBLOX_CLIENT_ID;
@@ -317,8 +318,9 @@ app.get('/roblox/callback', async (req, res) => {
 
     const cfg = await db.get('guild:' + state.guildId + ':config', {});
     const verification = cfg?.verification;
-    if (!verification?.enabled || !['roblox', 'both'].includes(verification.mode || 'general') ||
-        !/^\d{17,20}$/.test(verification.roleId || '')) {
+    const panel = state.panelId ? (verification?.panels || []).find(item => item.id === state.panelId && item.enabled !== false) : verification;
+    if (!verification?.enabled || !panel || !['roblox', 'both'].includes(panel.mode || 'general') ||
+        !/^\d{17,20}$/.test(panel.roleId || '')) {
       return res.status(403).send(verificationPage('Verification unavailable', 'This server is no longer configured for Roblox verification. Return to Discord and contact server staff.'));
     }
 
@@ -329,7 +331,7 @@ app.get('/roblox/callback', async (req, res) => {
       discord('/users/@me', auth),
     ]);
     const botMember = await discord('/guilds/' + state.guildId + '/members/' + botUser.id, auth);
-    const role = roles.find(item => item.id === verification.roleId);
+    const role = roles.find(item => item.id === panel.roleId);
     const botRoles = (botMember.roles || []).map(id => roles.find(item => item.id === id)).filter(Boolean);
     const topRole = botRoles.sort((a, b) => b.position - a.position)[0];
     const canManageRoles = botRoles.some(item => {
@@ -392,8 +394,8 @@ app.get('/roblox/callback', async (req, res) => {
     }
 
     const guild = await discord('/guilds/' + state.guildId, auth);
-    if (verification.logChannelId && /^\d{17,20}$/.test(verification.logChannelId)) {
-      await discord('/channels/' + verification.logChannelId + '/messages', {
+    if (panel.logChannelId && /^\d{17,20}$/.test(panel.logChannelId)) {
+      await discord('/channels/' + panel.logChannelId + '/messages', {
         method: 'POST',
         headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json' },
         body: JSON.stringify({ embeds: [{
