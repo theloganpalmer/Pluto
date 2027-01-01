@@ -75,7 +75,6 @@ export default {
               color: 0xA78BFA,
               title: 'Verify with Roblox',
               description: 'You have completed any Discord verification that is already assigned to your account. Continue to Roblox to link your account and complete this verification requirement. Pluto receives your Roblox identity and public profile information only. Your Roblox password is never shared with Pluto.',
-              footer: { text: 'Pluto ✦ Secure Roblox Verification' },
             }],
             components: [new ActionRowBuilder().addComponents(
               new ButtonBuilder().setLabel('Continue with Roblox').setStyle(ButtonStyle.Link).setURL(url),
@@ -114,7 +113,6 @@ export default {
             color: 0xA78BFA,
             title: 'Verify with Roblox',
             description: 'Continue to Roblox to confirm ownership of your account. Pluto receives your Roblox identity and public profile information only. Your Roblox password is never shared with Pluto.',
-            footer: { text: 'Pluto ✦ Secure Roblox Verification' },
           }],
           components: [new ActionRowBuilder().addComponents(
             new ButtonBuilder().setLabel('Continue with Roblox').setStyle(ButtonStyle.Link).setURL(url),
