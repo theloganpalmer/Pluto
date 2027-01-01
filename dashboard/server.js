@@ -788,12 +788,25 @@ app.post('/api/guilds/:guildId/roblox/group', requireSession, authorizeGuild, as
       const encrypted = Buffer.concat([cipher.update(JSON.stringify(token), 'utf8'), cipher.final()]);
       record.token = { version: 1, iv: iv.toString('base64url'), tag: cipher.getAuthTag().toString('base64url'), data: encrypted.toString('base64url') };
     }
-    const response = await fetch('https://apis.roblox.com/cloud/v2/groups/' + encodeURIComponent(groupId) + '/roles?maxPageSize=20', { headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' } });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) return res.status(response.status === 403 ? 403 : 400).json({ error: response.status === 403 ? 'The connected Roblox account cannot manage or view this group with the granted permissions.' : 'Roblox could not load this group. Check the group ID and try again.' });
+    const roles = [];
+    let pageToken = null, roleBody = {};
+    do {
+      const roleUrl = 'https://apis.roblox.com/cloud/v2/groups/' + encodeURIComponent(groupId) + '/roles?maxPageSize=20' + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+      const response = await fetch(roleUrl, { headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' } });
+      roleBody = await response.json().catch(() => ({}));
+      if (!response.ok) return res.status(response.status === 403 ? 403 : 400).json({ error: response.status === 403 ? 'The connected Roblox account cannot manage or view this group with the granted permissions.' : 'Roblox could not load this group. Check the group ID and try again.' });
+      roles.push(...(roleBody.groupRoles || roleBody.roles || []));
+      pageToken = roleBody.nextPageToken || null;
+    } while (pageToken && roles.length < 500);
+    const groupResponse = await fetch('https://apis.roblox.com/cloud/v2/groups/' + encodeURIComponent(groupId), { headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' } });
+    const groupBody = await groupResponse.json().catch(() => ({}));
     record.groupId = groupId;
-    record.groupName = body.group?.name || body.name || ('Group ' + groupId);
-    record.roles = (body.groupRoles || body.roles || []).map(role => ({ id: role.id || role.roleId, name: role.displayName || role.name, rank: role.rank })).filter(role => role.id);
+    record.groupName = groupBody.displayName || groupBody.name || roleBody.group?.name || roleBody.name || ('Group ' + groupId);
+    record.roles = roles.map(role => {
+      const rawId = role.id || role.roleId || role.path || '';
+      const id = String(rawId).split('/').filter(Boolean).at(-1);
+      return { id, name: role.displayName || role.name || ('Role ' + id), rank: role.rank ?? null, path: role.path || ('groups/' + groupId + '/roles/' + id) };
+    }).filter(role => /^\\d{1,20}$/.test(String(role.id)));
     record.token = record.token || stored;
     record.updatedAt = new Date().toISOString();
     await db.set(key, record);
