@@ -76,10 +76,40 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     return { ...defaults(), ...(saved || {}), activity: { ...defaults().activity, ...(saved?.activity || {}) }, applications: { ...defaults().applications, ...(saved?.applications || {}) }, ranking: { ...defaults().ranking, ...(saved?.ranking || {}) }, staff: saved?.staff || {}, roleBinds: saved?.roleBinds || [], sessions: saved?.sessions || [], inactivityNotices: saved?.inactivityNotices || [], audit: saved?.audit || [] };
   }
   async function save(guildId, state) { await db.set(dataKey(guildId), state); }
-  async function audit(guildId, state, action, detail, actor) {
-    state.audit.unshift({ id: crypto.randomUUID(), action, detail: safeText(detail, 300), actor: actor?.id || null, at: new Date().toISOString() });
+  async function audit(guildId, state, action, detail, actor, targetRobloxUserId = null) {
+    const entry = { id: crypto.randomUUID(), action, detail: safeText(detail, 300), actor: actor?.id || null, at: new Date().toISOString() };
+    state.audit.unshift(entry);
     state.audit = state.audit.slice(0, 200);
     await save(guildId, state);
+    const actorName = safeText(actor?.global_name || actor?.username || actor?.id || 'A staff member', 80);
+    const description = safeText(detail, 900);
+    const config = await db.get('guild:' + guildId + ':config', {}) || {};
+    const auditChannelId = config.logging?.channels?.audit ?? config.logging?.channelId ?? config.logChannelId ?? config.modLogChannelId;
+    if (auditChannelId) {
+      try {
+        await discord('/channels/' + auditChannelId + '/messages', {
+          method: 'POST',
+          headers: { Authorization: 'Bot ' + botToken, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ embeds: [{ title: 'Roblox Management · ' + safeText(action.replace(/_/g, ' '), 90), description: '**Action:** ' + description + '\\n**Staff member:** ' + actorName + (actor?.id ? ' (<@' + actor.id + '>)' : ''), color: 0xA78BFA, footer: { text: 'Pluto Roblox Management · Audit Log' }, timestamp: entry.at }], allowed_mentions: { parse: [], users: actor?.id ? [actor.id] : [] } })
+        });
+      } catch (error) { console.warn('[Roblox Management] Audit log delivery failed:', error.message); }
+    } else console.warn('[Roblox Management] No Audit channel is configured for guild ' + guildId + '.');
+    const recipients = new Set();
+    if (validId(targetRobloxUserId)) {
+      const link = await db.get('pluto:roblox-link:roblox:' + String(targetRobloxUserId), null).catch(() => null);
+      if (validId(link?.discordId)) recipients.add(String(link.discordId));
+    }
+    if (!recipients.size && validId(actor?.id)) recipients.add(String(actor.id));
+    for (const recipientId of recipients) {
+      try {
+        const dm = await discord('/users/@me/channels', { method: 'POST', headers: { Authorization: 'Bot ' + botToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ recipient_id: recipientId }) });
+        await discord('/channels/' + dm.id + '/messages', {
+          method: 'POST',
+          headers: { Authorization: 'Bot ' + botToken, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ embeds: [{ title: 'Roblox Management Update', description: description + '\\n\\n**Actioned by:** ' + actorName + (actor?.id ? ' (<@' + actor.id + '>)' : ''), color: 0xA78BFA, footer: { text: 'Pluto · Roblox Management' }, timestamp: entry.at }], allowed_mentions: { parse: [], users: actor?.id ? [actor.id] : [] } })
+        });
+      } catch (error) { console.warn('[Roblox Management] DM delivery failed for ' + recipientId + ':', error.message); }
+    }
   }
   async function syncDiscordRolesForRobloxUser(guildId, robloxUserId, currentRoleIds) {
     const state = await stateFor(guildId);
@@ -190,7 +220,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     current.lastResetAt = new Date().toISOString();
     await db.set(key, current);
     const state = await stateFor(guildId);
-    await audit(guildId, state, 'activity_reset', 'Reset ' + scope + ' activity for Roblox user ' + req.params.userId + '.', session.user);
+    await audit(guildId, state, 'activity_reset', 'Reset ' + scope + ' activity for Roblox user ' + req.params.userId + '.', session.user, req.params.userId);
     json(res, 200, { ok: true, activity: current });
   });
 
@@ -204,7 +234,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     notice.reviewedAt = new Date().toISOString();
     notice.reviewerId = session.user.id;
     notice.reviewNote = safeText(req.body?.note, 300);
-    await audit(guildId, state, 'inactivity_' + status, status + ' inactivity notice for ' + notice.username + '.', session.user);
+    await audit(guildId, state, 'inactivity_' + status, status + ' inactivity notice for ' + notice.username + (notice.reviewNote ? '. Staff note: ' + notice.reviewNote : '.'), session.user, notice.robloxUserId || notice.userId);
     json(res, 200, { ok: true, notice });
   });
 
@@ -236,7 +266,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     staff.rankHistory.unshift({ roleId: String(role.id), roleName: role.name, changedAt: new Date().toISOString(), changedBy: session.user.id });
     staff.rankHistory = staff.rankHistory.slice(0, 100);
     state.staff[targetId] = staff;
-    await audit(guildId, state, 'rank_changed', 'Assigned ' + role.name + ' to Roblox user ' + targetId + '.', session.user);
+    await audit(guildId, state, 'rank_changed', 'Assigned ' + role.name + ' to Roblox user ' + targetId + '.', session.user, targetId);
     json(res, 200, { ok: true, userId: targetId, role, membership: result });
   });
 
@@ -306,7 +336,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     item.reviewerId = session.user.id;
     item.reviewerNote = safeText(req.body?.note, 500);
     await db.set('pluto:roblox-applications:' + guildId, rows);
-    await audit(guildId, state, 'application_' + status, 'Reviewed application from ' + item.username + '.', session.user);
+    await audit(guildId, state, 'application_' + status, status + ' application from ' + item.username + (item.reviewerNote ? '. Staff note: ' + item.reviewerNote : '.'), session.user, item.robloxUserId);
     json(res, 200, { ok: true, application: item });
   });
 
@@ -329,7 +359,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     const username = safeText(req.body?.username, 40);
     if (!username) return json(res, 400, { error: 'Enter the attendee Roblox username.' });
     if (!item.attendees.some(a => a.username.toLowerCase() === username.toLowerCase())) item.attendees.push({ username, userId: validId(req.body?.userId) ? String(req.body.userId) : null, checkedInAt: new Date().toISOString(), checkedInBy: session.user.id });
-    await save(guildId, state);
+    await audit(guildId, state, 'session_attendance', 'Recorded attendance for ' + username + ' at ' + item.title + '.', session.user, req.body?.userId);
     json(res, 200, { ok: true, attendees: item.attendees });
   });
 
@@ -344,7 +374,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     if (action === 'note') old.notes.unshift(entry); else old.warnings.unshift(entry);
     old[action === 'note' ? 'notes' : 'warnings'] = old[action === 'note' ? 'notes' : 'warnings'].slice(0, 100);
     state.staff[id] = old;
-    await audit(guildId, state, 'staff_' + action, action + ' added for Roblox user ' + id + '.', session.user);
+    await audit(guildId, state, 'staff_' + action, action + ' added for Roblox user ' + id + ': ' + entry.text, session.user, id);
     json(res, 200, { ok: true, staff: old });
   });
 
