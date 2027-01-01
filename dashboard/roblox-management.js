@@ -314,8 +314,10 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
         const link = await db.get(key, null);
         if (!link?.robloxId || !link?.discordId) continue;
         try {
-          const membership = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(link.robloxId));
-          const rolePaths = membership.roles || [membership.role].filter(Boolean);
+          const filter = encodeURIComponent("user == 'users/" + link.robloxId + "'");
+          const membershipList = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships?maxPageSize=10&filter=' + filter);
+          const membership = membershipList.groupMemberships?.[0];
+          const rolePaths = membership?.roles || [membership?.role].filter(Boolean);
           const hasRole = rolePaths.some(path => String(path).endsWith('/' + bind.robloxRoleId));
           const method = hasRole ? 'PUT' : 'DELETE';
           const routePath = '/guilds/' + guildId + '/members/' + link.discordId + '/roles/' + bind.discordRoleId;
@@ -356,8 +358,10 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       if (!validId(robloxUserId)) return json(res, 400, { error: 'Roblox could not verify that username. Check the spelling and try again.' });
       if (Number(state.applications.minimumRank || 0) > 0) {
         const { record } = await accessFor(guildId);
-        const membership = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(robloxUserId));
-        const rolePaths = [...(Array.isArray(membership.roles) ? membership.roles : []), ...(membership.role ? [membership.role] : [])].map(item => typeof item === 'string' ? item : item.path || item.role || '');
+        const filter = encodeURIComponent("user == 'users/" + robloxUserId + "'");
+        const membershipList = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships?maxPageSize=10&filter=' + filter);
+        const membership = membershipList.groupMemberships?.[0];
+        const rolePaths = [...(Array.isArray(membership?.roles) ? membership.roles : []), ...(membership?.role ? [membership.role] : [])].map(item => typeof item === 'string' ? item : item.path || item.role || '');
         const currentRole = (record.roles || []).find(role => rolePaths.some(path => String(path).endsWith('/' + role.id)));
         if (!currentRole || Number(currentRole.rank || 0) < Number(state.applications.minimumRank)) return json(res, 403, { error: 'You do not meet the minimum Roblox group rank required for this application.' });
       }
