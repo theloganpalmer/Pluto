@@ -27,18 +27,30 @@ export default {
       });
     }
 
-    const mode = verification.mode || 'general';
-    const requiresRoblox = mode === 'roblox' || mode === 'both';
-    if (requiresRoblox) {
-      const linked = await getRobloxLinkByDiscordId(interaction.user.id);
-      if (!linked) {
+    const panels = Array.isArray(verification.panels)
+      ? verification.panels.filter(panel => panel.enabled !== false && panel.roleId)
+      : [];
+    const member = await interaction.guild.members.fetch(interaction.user.id);
+    const linked = await getRobloxLinkByDiscordId(interaction.user.id);
+
+    // Each configured panel represents an independent verification requirement.
+    // Prefer a requirement the member has not completed yet.
+    const pendingPanel = panels.find(panel => {
+      const hasRole = member.roles.cache.has(panel.roleId);
+      const needsRoblox = panel.mode === 'roblox' || panel.mode === 'both';
+      return !hasRole || (needsRoblox && !linked);
+    });
+
+    if (pendingPanel) {
+      const requiresRoblox = pendingPanel.mode === 'roblox' || pendingPanel.mode === 'both';
+      if (requiresRoblox && !linked) {
         try {
-          const url = await createRobloxAuthorizationUrl(interaction.guildId, interaction.user.id);
+          const url = await createRobloxAuthorizationUrl(interaction.guildId, interaction.user.id, pendingPanel.id);
           return InteractionHelper.safeReply(interaction, {
             embeds: [{
               color: 0xA78BFA,
               title: 'Verify with Roblox',
-              description: 'Continue to Roblox to confirm ownership of your account. Pluto receives your Roblox identity and public profile information only. Your Roblox password is never shared with Pluto.',
+              description: 'You have completed any Discord verification that is already assigned to your account. Continue to Roblox to link your account and complete this verification requirement. Pluto receives your Roblox identity and public profile information only. Your Roblox password is never shared with Pluto.',
               footer: { text: 'Pluto ✦ Secure Roblox Verification' },
             }],
             components: [new ActionRowBuilder().addComponents(
@@ -52,6 +64,44 @@ export default {
             flags: MessageFlags.Ephemeral,
           });
         }
+      }
+
+      const result = await verifyUser(client, interaction.guildId, interaction.user.id, {
+        source: requiresRoblox ? 'roblox_oauth' : 'command_self',
+        moderatorId: null,
+        roleId: pendingPanel.roleId,
+      });
+      return InteractionHelper.safeReply(interaction, {
+        embeds: [result.status === 'already_verified'
+          ? infoEmbed('Already Verified', 'You have already completed this verification requirement.')
+          : successEmbed('Verification Complete', `You have completed the **${requiresRoblox ? 'Roblox' : 'general server'}** verification requirement and received the **${result.roleName}** role.`)],
+        flags: MessageFlags.Ephemeral,
+      });
+    }
+
+    // Backwards compatibility for servers still using the original single-panel configuration.
+    const mode = verification.mode || 'general';
+    const requiresRoblox = mode === 'roblox' || mode === 'both';
+    if (requiresRoblox && !linked) {
+      try {
+        const url = await createRobloxAuthorizationUrl(interaction.guildId, interaction.user.id);
+        return InteractionHelper.safeReply(interaction, {
+          embeds: [{
+            color: 0xA78BFA,
+            title: 'Verify with Roblox',
+            description: 'Continue to Roblox to confirm ownership of your account. Pluto receives your Roblox identity and public profile information only. Your Roblox password is never shared with Pluto.',
+            footer: { text: 'Pluto ✦ Secure Roblox Verification' },
+          }],
+          components: [new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setLabel('Continue with Roblox').setStyle(ButtonStyle.Link).setURL(url),
+          )],
+          flags: MessageFlags.Ephemeral,
+        });
+      } catch (error) {
+        return InteractionHelper.safeReply(interaction, {
+          embeds: [infoEmbed('Roblox Verification Unavailable', error.message || 'Please contact a server administrator.')],
+          flags: MessageFlags.Ephemeral,
+        });
       }
     }
 
