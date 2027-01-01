@@ -229,6 +229,44 @@ function robloxVerificationState(raw) {
   } catch { return null; }
 }
 
+app.get('/roblox/start', async (req, res) => {
+  try {
+    const state = robloxVerificationState(req.query.state);
+    if (!state) return res.status(400).send(verificationPage('Link expired', 'Return to Discord and run /verify again.'));
+    const saved = await db.get('temp:pluto_roblox_state:' + state.nonce, null);
+    if (!saved || saved.userId !== state.userId || saved.guildId !== state.guildId ||
+        saved.expiresAt < Date.now() || !saved.verifier) {
+      return res.status(400).send(verificationPage('Link unavailable', 'This verification link was already used or has expired. Return to Discord and run /verify again.'));
+    }
+    const cfg = await db.get('guild:' + state.guildId + ':config', {});
+    const verification = cfg?.verification;
+    if (!verification?.enabled || !['roblox', 'both'].includes(verification.mode || 'general')) {
+      return res.status(403).send(verificationPage('Verification unavailable', 'This server is no longer configured for Roblox verification. Return to Discord and contact server staff.'));
+    }
+    const clientId = process.env.ROBLOX_CLIENT_ID;
+    const redirectUri = process.env.ROBLOX_REDIRECT_URI || 'https://useplutobot.xyz/roblox/callback';
+    if (!clientId || !process.env.ROBLOX_CLIENT_SECRET) {
+      console.error('Roblox OAuth credentials are missing on Pluto Dashboard.');
+      return res.status(503).send(verificationPage('Roblox verification unavailable', 'The Roblox connection is temporarily unavailable. Please contact server staff.'));
+    }
+    const challenge = saved.challenge || crypto.createHash('sha256').update(saved.verifier).digest('base64url');
+    const query = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      scope: 'openid profile',
+      state: String(req.query.state),
+      nonce: state.nonce,
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+    });
+    return res.redirect('https://apis.roblox.com/oauth/v1/authorize?' + query.toString());
+  } catch (error) {
+    console.error('Roblox OAuth start failed:', error.message);
+    return res.status(500).send(verificationPage('Could not start verification', 'Return to Discord and run /verify again.'));
+  }
+});
+
 app.get('/roblox/callback', async (req, res) => {
   try {
     if (req.query.error) return res.status(400).send(verificationPage('Roblox authorization cancelled', 'Return to Discord and run /verify again when you are ready.'));
