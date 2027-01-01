@@ -50,7 +50,8 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
   const dataKey = guildId => 'pluto:roblox-management:' + guildId;
   const defaults = () => ({
     activity: { enabled: false, quotaMinutes: 120, minimumRank: 2, heartbeatSeconds: 60, integrationKeyHash: null },
-    applications: { enabled: false, title: 'Staff Application', description: '', questions: [], autoRankRoleId: null },
+    applications: { enabled: false, title: 'Staff Application', description: '', questions: [], minimumRank: 0, autoRankRoleId: null, publicToken: null },
+    ranking: { allowedDiscordRoleIds: [] },
     sessions: [],
     inactivityNotices: [],
     staff: {},
@@ -59,7 +60,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
   });
   async function stateFor(guildId) {
     const saved = await db.get(dataKey(guildId), {});
-    return { ...defaults(), ...(saved || {}), activity: { ...defaults().activity, ...(saved?.activity || {}) }, applications: { ...defaults().applications, ...(saved?.applications || {}) }, staff: saved?.staff || {}, roleBinds: saved?.roleBinds || [], sessions: saved?.sessions || [], inactivityNotices: saved?.inactivityNotices || [], audit: saved?.audit || [] };
+    return { ...defaults(), ...(saved || {}), activity: { ...defaults().activity, ...(saved?.activity || {}) }, applications: { ...defaults().applications, ...(saved?.applications || {}) }, ranking: { ...defaults().ranking, ...(saved?.ranking || {}) }, staff: saved?.staff || {}, roleBinds: saved?.roleBinds || [], sessions: saved?.sessions || [], inactivityNotices: saved?.inactivityNotices || [], audit: saved?.audit || [] };
   }
   async function save(guildId, state) { await db.set(dataKey(guildId), state); }
   async function audit(guildId, state, action, detail, actor) {
@@ -93,7 +94,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     const applications = await db.get('pluto:roblox-applications:' + guildId, []);
     json(res, 200, {
       group: { id: connection.groupId, name: connection.groupName, roles: connection.roles || [] },
-      settings: { activity: { ...state.activity, integrationKeyHash: undefined }, applications: state.applications, roleBinds: state.roleBinds },
+      settings: { activity: { ...state.activity, integrationKeyHash: undefined }, applications: state.applications, ranking: state.ranking, roleBinds: state.roleBinds },
       activity: activityRows.filter(Boolean).sort((a,b) => (b.totalMinutes || 0) - (a.totalMinutes || 0)).slice(0, 100),
       applicationsList: (Array.isArray(applications) ? applications : []).slice(-100).reverse(),
       sessions: state.sessions.slice(0, 50),
@@ -112,12 +113,18 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       const minimumRank = Number(body.activity.minimumRank);
       if (Number.isInteger(minimumRank) && minimumRank >= 1 && minimumRank <= 255) state.activity.minimumRank = minimumRank;
     }
+    if (body.ranking && typeof body.ranking === 'object') {
+      const allowed = body.ranking.allowedDiscordRoleIds;
+      if (Array.isArray(allowed) && allowed.length <= 50 && allowed.every(validId)) state.ranking.allowedDiscordRoleIds = [...new Set(allowed.map(String))];
+    }
     if (body.applications && typeof body.applications === 'object') {
       const form = body.applications;
       if (typeof form.enabled === 'boolean') state.applications.enabled = form.enabled;
       if (state.applications.enabled && !state.applications.publicToken) state.applications.publicToken = crypto.randomBytes(24).toString('base64url');
       if (typeof form.title === 'string') state.applications.title = safeText(form.title, 100);
       if (typeof form.description === 'string') state.applications.description = safeText(form.description, 1000);
+      const minimumRank = Number(form.minimumRank);
+      if (Number.isInteger(minimumRank) && minimumRank >= 0 && minimumRank <= 255) state.applications.minimumRank = minimumRank;
       if (Array.isArray(form.questions) && form.questions.length <= 15 && form.questions.every(q => typeof q === 'string' && safeText(q, 180))) state.applications.questions = form.questions.map(q => safeText(q, 180));
       if (form.autoRankRoleId === null || (typeof form.autoRankRoleId === 'string' && stateRoleExists(state, form.autoRankRoleId))) state.applications.autoRankRoleId = form.autoRankRoleId;
     }
@@ -133,7 +140,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     state.activity.integrationKeyHash = crypto.createHash('sha256').update(key).digest('hex');
     state.activity.enabled = true;
     await audit(guildId, state, 'activity_integration_created', 'Generated a new Roblox Studio integration key.', session.user);
-    json(res, 200, { key, script: buildStudioScript(guildId, connection.groupId, key, state.activity.minimumRank, process.env.DASHBOARD_URL || 'https://useplutobot.xyz') });
+    json(res, 200, { key, script: buildStudioScript(guildId, connection.groupId, key, state.activity.minimumRank, state.applications.publicToken || '', process.env.DASHBOARD_URL || 'https://useplutobot.xyz') });
   });
 
 
@@ -172,6 +179,11 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     const userId = safeText(req.body?.userId, 20);
     const roleId = safeText(req.body?.roleId, 100);
     if ((!username && !validId(userId)) || !roleId) return json(res, 400, { error: 'Enter a Roblox username or user ID and select a destination role.' });
+    const state = await stateFor(guildId);
+    if (state.ranking.allowedDiscordRoleIds.length) {
+      const member = await discord('/guilds/' + guildId + '/members/' + session.user.id, { headers: { Authorization: 'Bot ' + botToken } });
+      if (!(member.roles || []).some(id => state.ranking.allowedDiscordRoleIds.includes(String(id)))) return json(res, 403, { error: 'Your Discord roles are not allowed to use the Roblox Ranking Center.' });
+    }
     const { record } = await accessFor(guildId);
     const role = (record.roles || []).find(r => String(r.id) === roleId);
     if (!role) return json(res, 400, { error: 'That role is not in the connected group role list.' });
@@ -184,7 +196,6 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     }
     const result = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(targetId) + ':assignRole', { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + roleId }) });
     await syncDiscordRolesForRobloxUser(guildId, targetId, roleId).catch(error => console.warn('[Roblox role bind sync]', error.message));
-    const state = await stateFor(guildId);
     const staff = state.staff[targetId] || { warnings: [], notes: [], rankHistory: [] };
     staff.rankHistory = staff.rankHistory || [];
     staff.rankHistory.unshift({ roleId: String(role.id), roleName: role.name, changedAt: new Date().toISOString(), changedBy: session.user.id });
@@ -418,7 +429,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
 
 function stateRoleExists(_state, roleId) { return /^\d{1,20}$/.test(String(roleId || '')); }
 
-function buildStudioScript(guildId, groupId, key, minimumRank, baseUrl) {
+function buildStudioScript(guildId, groupId, key, minimumRank, applicationToken, baseUrl) {
   return `-- Pluto Roblox Activity Integration
 -- Place this Script in ServerScriptService. Enable HttpService in Game Settings > Security.
 -- Keep this key private. Rotate it in Pluto if it is exposed.
@@ -426,6 +437,8 @@ local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local ENDPOINT = "${baseUrl}/api/roblox/activity/${guildId}/heartbeat"
 local INACTIVITY_ENDPOINT = "${baseUrl}/api/roblox/activity/${guildId}/inactivity"
+local ATTENDANCE_ENDPOINT = "${baseUrl}/api/roblox/activity/${guildId}/session-attendance"
+local APPLICATION_ENDPOINT = "${baseUrl}/api/roblox/apply/${guildId}/${applicationToken}"
 local INTEGRATION_KEY = "${key}"
 local GROUP_ID = ${groupId}
 local MINIMUM_RANK = ${minimumRank}
