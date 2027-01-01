@@ -102,7 +102,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       session_cancelled: 'Session cancelled',
       session_attendance: 'Session attendance recorded'
     };
-    const actionLabel = actionLabels[action] || safeText(action.replace(/_/g, ' ').replace(/\\b\\w/g, value => value.toUpperCase()), 90);
+    const actionLabel = actionLabels[action] || safeText(action.replace(/_/g, ' ').replace(/\b\\w/g, value => value.toUpperCase()), 90);
     const config = await db.get('guild:' + guildId + ':config', {}) || {};
     const auditChannelId = config.logging?.channels?.audit ?? config.logging?.channelId ?? config.logChannelId ?? config.modLogChannelId;
     if (auditChannelId) {
@@ -110,7 +110,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
         await discord('/channels/' + auditChannelId + '/messages', {
           method: 'POST',
           headers: { Authorization: 'Bot ' + botToken, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ embeds: [{ title: actionLabel, description: '**Details:** ' + description + '\\n**Staff member:** ' + actorName + (actor?.id ? ' (<@' + actor.id + '>)' : ''), color: 0xA78BFA, footer: { text: 'Roblox Management Audit Log' }, timestamp: entry.at }], allowed_mentions: { parse: [], users: actor?.id ? [actor.id] : [] } })
+          body: JSON.stringify({ embeds: [{ title: actionLabel, description: '**Details:** ' + description + '\n**Staff member:** ' + actorName + (actor?.id ? ' (<@' + actor.id + '>)' : ''), color: 0xA78BFA, footer: { text: 'Roblox Management Audit Log' }, timestamp: entry.at }], allowed_mentions: { parse: [], users: actor?.id ? [actor.id] : [] } })
         });
       } catch (error) { console.warn('[Roblox Management] Audit log delivery failed:', error.message); }
     } else console.warn('[Roblox Management] No Audit channel is configured for guild ' + guildId + '.');
@@ -126,7 +126,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
         await discord('/channels/' + dm.id + '/messages', {
           method: 'POST',
           headers: { Authorization: 'Bot ' + botToken, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ embeds: [{ title: actionLabel, description: '**Details:** ' + description + '\\n**Actioned by:** ' + actorName + (actor?.id ? ' (<@' + actor.id + '>)' : ''), color: 0xA78BFA, timestamp: entry.at }], allowed_mentions: { parse: [], users: actor?.id ? [actor.id] : [] } })
+          body: JSON.stringify({ embeds: [{ title: actionLabel, description: '**Details:** ' + description + '\n**Actioned by:** ' + actorName + (actor?.id ? ' (<@' + actor.id + '>)' : ''), color: 0xA78BFA, timestamp: entry.at }], allowed_mentions: { parse: [], users: actor?.id ? [actor.id] : [] } })
         });
       } catch (error) { console.warn('[Roblox Management] DM delivery failed for ' + recipientId + ':', error.message); }
     }
