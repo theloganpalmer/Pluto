@@ -806,7 +806,7 @@ app.post('/api/guilds/:guildId/roblox/group', requireSession, authorizeGuild, as
       const rawId = role.id || role.roleId || role.path || '';
       const id = String(rawId).split('/').filter(Boolean).at(-1);
       return { id, name: role.displayName || role.name || ('Role ' + id), rank: role.rank ?? null, path: role.path || ('groups/' + groupId + '/roles/' + id) };
-    }).filter(role => /^\\d{1,20}$/.test(String(role.id)));
+    }).filter(role => /^\d{1,20}$/.test(String(role.id)));
     record.token = record.token || stored;
     record.updatedAt = new Date().toISOString();
     await db.set(key, record);
