@@ -105,15 +105,29 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     if (!connection?.groupId) return json(res, 409, { error: 'Connect a Roblox group first.' });
     const activityKeys = await db.list('pluto:roblox-activity:' + guildId + ':');
     const activityRows = await Promise.all(activityKeys.map(async key => db.get(key, null)));
+    const activity = activityRows.filter(Boolean).sort((a,b) => (b.totalMinutes || 0) - (a.totalMinutes || 0)).slice(0, 100);
+    const staff = { ...state.staff };
+    for (const entry of activity) {
+      const userId = String(entry.userId || '');
+      if (!validId(userId)) continue;
+      const profile = staff[userId] || { warnings: [], notes: [], rankHistory: [] };
+      profile.warnings ||= [];
+      profile.notes ||= [];
+      profile.rankHistory ||= [];
+      profile.username = entry.username || profile.username || null;
+      profile.totalMinutes = Number(entry.totalMinutes) || 0;
+      profile.weeklyMinutes = Number(entry.weeklyMinutes) || 0;
+      staff[userId] = profile;
+    }
     const applications = await db.get('pluto:roblox-applications:' + guildId, []);
     json(res, 200, {
       group: { id: connection.groupId, name: connection.groupName, roles: connection.roles || [] },
       settings: { activity: { ...state.activity, integrationKeyHash: undefined }, applications: state.applications, ranking: state.ranking, roleBinds: state.roleBinds },
-      activity: activityRows.filter(Boolean).sort((a,b) => (b.totalMinutes || 0) - (a.totalMinutes || 0)).slice(0, 100),
+      activity,
       applicationsList: (Array.isArray(applications) ? applications : []).slice(-100).reverse(),
       sessions: state.sessions.slice(0, 50),
       inactivityNotices: state.inactivityNotices.slice(0, 100),
-      staff: state.staff,
+      staff,
       audit: state.audit.slice(0, 30)
     });
   });
