@@ -455,7 +455,8 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       for (const userId of playerIds) {
         const key = 'pluto:roblox-activity:' + guildId + ':' + userId;
         const old = await db.get(key, { userId, totalMinutes: 0, weeklyMinutes: 0, firstSeenAt: now });
-        const date = new Date(); const monday = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - ((date.getUTCDay() + 6) % 7))); const weekKey = monday.toISOString().slice(0, 10); const weeklyMinutes = old.weekKey === weekKey ? (old.weeklyMinutes || 0) : 0; const updated = { ...old, userId, totalMinutes: (old.totalMinutes || 0) + minutes, weeklyMinutes: weeklyMinutes + minutes, weekKey, lastSeenAt: now };
+        const date = new Date(); const monday = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - ((date.getUTCDay() + 6) % 7))); const weekKey = monday.toISOString().slice(0, 10); const weeklyMinutes = old.weekKey === weekKey ? (old.weeklyMinutes || 0) : 0; const username = safeText(req.body?.names?.[userId], 40) || old.username || null;
+        const updated = { ...old, userId, username, totalMinutes: (old.totalMinutes || 0) + minutes, weeklyMinutes: weeklyMinutes + minutes, weekKey, lastSeenAt: now };
         await db.set(key, updated);
       }
       json(res, 200, { ok: true, recorded: playerIds.length });
@@ -546,10 +547,13 @@ for _, player in ipairs(Players:GetPlayers()) do hookPlayer(player) end
 
 local function sendHeartbeat()
     local ids = {}
+    local names = {}
     for _, player in ipairs(Players:GetPlayers()) do
         local ok, rank = pcall(function() return player:GetRankInGroupAsync(GROUP_ID) end)
         if ok and rank >= MINIMUM_RANK then
-            table.insert(ids, tostring(player.UserId))
+            local userId = tostring(player.UserId)
+            table.insert(ids, userId)
+            names[userId] = player.Name
         end
     end
     local ok, response = pcall(function()
@@ -560,7 +564,7 @@ local function sendHeartbeat()
                 ["Content-Type"] = "application/json",
                 ["X-Pluto-Key"] = INTEGRATION_KEY
             },
-            Body = HttpService:JSONEncode({ players = ids, minutes = 1 })
+            Body = HttpService:JSONEncode({ players = ids, names = names, minutes = 1 })
         })
     end)
     if not ok then
