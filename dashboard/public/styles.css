@@ -308,3 +308,55 @@ body{background:#faf9fc;color:var(--ink)}
 .roblox-modules p,.roblox-group-panel p,.roblox-disconnect p{color:#827a91}
 footer{border-color:#eae5f0;color:#a19aae}
 @media(max-width:820px){.shell aside{background:#fff;border-bottom:1px solid #ebe6f2}.shell aside nav button.active{box-shadow:inset 0 -2px #8968c4}.shell main{padding:0 22px}}
+
+/* Complete workspace layout: compact product bar, horizontal section navigation, broad content canvas. */
+:root{--ink:#28233a;--muted:#827b91;--line:#e9e4f0;--paper:#fff;--canvas:#fbfaff;--lav:#f2edfa;--violet:#8060bd;--violet-dark:#69489f;font-family:"DM Sans",Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{background:var(--canvas);color:var(--ink)}
+#app.shell{display:block;min-height:100vh}
+.workspace-topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:30px;min-height:78px;padding:0 clamp(22px,4vw,64px);background:#fff;border-bottom:1px solid #eae5f0;box-shadow:0 3px 16px rgba(44,31,65,.025)}
+.workspace-topbar .brand{display:flex;align-items:center;gap:10px;min-width:190px;margin:0;padding:0;color:#29233a;text-decoration:none}
+.workspace-topbar .brand i{width:36px;height:36px;padding:2px;border:1px solid #eee8f4;border-radius:10px;background:#f6f2fb}
+.brand-word{font:800 22px Manrope,sans-serif;letter-spacing:-1.2px}.brand-word>span{color:#9878ca}
+.workspace-topbar .brand small{margin-left:3px;padding-left:12px;border-left:1px solid #e9e4f0;color:#a097aa;font-size:8px;font-weight:700;letter-spacing:1.1px;white-space:nowrap}
+.workspace-switch{display:grid;gap:4px;width:190px;flex:0 0 190px}
+.workspace-switch label{color:#a198ae;font-size:8px;font-weight:800;letter-spacing:1.3px}
+.workspace-switch select{width:100%;padding:7px 28px 7px 10px;border:1px solid #e9e3ef;border-radius:7px;background:#fbfaff;color:#403650;font-size:11px}
+.workspace-topbar nav{display:flex;align-self:stretch;align-items:center;gap:4px;flex:1;min-width:0}
+.workspace-topbar nav button{position:relative;align-self:stretch;padding:0 13px;border:0;border-radius:0;background:transparent;color:#777087;font-size:11px;font-weight:650;white-space:nowrap;transition:color .18s,background .18s}
+.workspace-topbar nav button:hover{transform:none;background:#faf8fd;color:#67499c;box-shadow:none}
+.workspace-topbar nav button.active{color:#68499d;background:transparent}
+.workspace-topbar nav button.active:after{position:absolute;right:12px;bottom:0;left:12px;height:2px;border-radius:2px;background:#8969c2;content:""}
+.topbar-user{display:flex;align-items:center;gap:9px;padding-left:18px;border-left:1px solid #eee9f3;white-space:nowrap}
+.topbar-user .connected{display:flex;align-items:center;gap:6px;color:#8b80a0;font-size:9px}
+.topbar-user .connected i,.owner-secure i,.secure-dot{width:7px;height:7px;border-radius:50%;background:#6cb38b;box-shadow:0 0 0 3px #eaf5ee}
+.topbar-user img{width:29px;height:29px;border-radius:50%;background:#f0eafa}
+.topbar-user b{max-width:105px;overflow:hidden;color:#494056;font-size:10px;text-overflow:ellipsis}
+.topbar-user button{width:28px;height:28px;padding:0;border:1px solid #eee8f3;border-radius:7px;background:#fff;color:#8060bd}
+.workspace-main{max-width:1600px;margin:0 auto;padding:0 clamp(24px,5vw,78px)}
+.workspace-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:150px;margin:0;border-bottom:1px solid #ebe6f0}
+.workspace-heading .eyebrow{margin:0 0 10px;color:#a096ae;font-size:9px;letter-spacing:1.6px}
+.workspace-heading h1{margin:0;color:#29233a;font:750 32px/1.1 Manrope,sans-serif;letter-spacing:-1.4px}
+.workspace-heading .header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.workspace-main #content{min-height:calc(100vh - 290px);padding:34px 0 54px}
+.workspace-main footer{padding:20px 0;border-top:1px solid #ebe6f0;color:#a39bad;font-size:9px;letter-spacing:1px}
+.workspace-main footer span{padding:0 5px;color:#c2b6d2}
+.workspace-main .cards{gap:14px}
+.workspace-main .card,.workspace-main .panel,.workspace-main .command{border:1px solid #eae5f0;border-radius:10px;background:#fff;box-shadow:0 2px 8px rgba(53,38,77,.025)}
+.workspace-main .card{min-height:126px;padding:20px 22px}
+.workspace-main .card:hover,.workspace-main .command:hover,.workspace-main .roblox-modules .panel:hover{transform:translateY(-3px);border-color:#d4c5e8;box-shadow:0 10px 24px rgba(74,52,105,.07)}
+.workspace-main .card strong{color:#382d4b}
+.workspace-main .head{margin:36px 0 15px}
+.workspace-main .panel{padding:22px}
+.workspace-main .settings-layout{grid-template-columns:190px minmax(0,1fr);gap:22px}
+.workspace-main .settings-index{position:sticky;top:100px;align-self:start;background:#fff;border:1px solid #ebe6f0;border-radius:10px;padding:7px}
+.workspace-main .settings-index a{padding:11px;border-radius:7px}
+.workspace-main .settings-main .panel{border-radius:10px}
+.workspace-main .roblox-hero{border:1px solid #e6def0;border-radius:12px;background:linear-gradient(105deg,#fff,#f5f0fb)}
+.workspace-main .roblox-modules{gap:13px}
+.workspace-main .roblox-modules .panel{min-height:150px;border-radius:10px;transition:transform .2s,border-color .2s,box-shadow .2s}
+.workspace-main .roblox-modules .panel:hover{transform:translateY(-3px);border-color:#d4c5e8;box-shadow:0 10px 24px rgba(74,52,105,.07)}
+.workspace-main button,.workspace-main a{transition:transform .18s,border-color .18s,background .18s,box-shadow .18s}
+.workspace-main button:focus-visible,.workspace-main a:focus-visible,.workspace-topbar button:focus-visible{outline:3px solid #a98bd34d;outline-offset:2px}
+@media(max-width:1120px){.workspace-topbar{gap:16px;padding:0 20px}.workspace-topbar .brand{min-width:auto}.workspace-topbar .brand small{display:none}.workspace-switch{width:160px;flex-basis:160px}.workspace-topbar nav button{padding:0 9px;font-size:10px}.topbar-user .connected{display:none}}
+@media(max-width:850px){.workspace-topbar{position:relative;display:grid;grid-template-columns:1fr auto;gap:12px;padding:14px 18px}.workspace-switch{grid-column:1;grid-row:2;width:100%;max-width:260px}.topbar-user{grid-column:2;grid-row:1/3;align-self:center}.workspace-topbar nav{grid-column:1/-1;grid-row:3;overflow-x:auto;min-height:42px;border-top:1px solid #f0edf4}.workspace-topbar nav button{min-height:42px}.workspace-heading{align-items:flex-start;flex-direction:column;justify-content:center;padding:27px 0;min-height:0}.workspace-heading .header-actions{justify-content:flex-start}.workspace-main #content{padding-top:26px}}
+@media(max-width:560px){.workspace-topbar .brand{min-width:0}.topbar-user{gap:6px;padding-left:10px}.topbar-user b{max-width:70px}.workspace-heading h1{font-size:27px}.workspace-main{padding:0 17px}.workspace-main .settings-layout{grid-template-columns:1fr}.workspace-main .settings-index{position:static;display:flex;overflow-x:auto}.workspace-main .settings-index a{white-space:nowrap}}
