@@ -15,8 +15,8 @@ const ALLOWED_COMMAND_NAMES = new Set([
     'addrole', 'afk', 'ask', 'avatar', 'antiinvite', 'antinuke', 'antiraid', 'antispam', 'ban', 'boticon', 'botname', 'botrestart', 'cases', 'clean',
     'dadjoke', 'deleterole', 'dm', 'dog', 'flip', 'ignorerole', 'joinrole', 'kick',
     'lock', 'logging', 'membercount', 'massban', 'masskick', 'modconfig', 'modlogs', 'nickname',
-    'ping', 'poll', 'prefix', 'presetmessage', 'purge', 'removerole', 'review', 'role', 'roll', 'say', 'ticket',
-    'serverinfo', 'slowmode', 'softban', 'suggestion', 'timeout', 'unban', 'unlock', 'untimeout',
+    'ping', 'poll', 'prefix', 'presetmessage', 'purge', 'reactionroles', 'removerole', 'review', 'role', 'roll', 'say', 'ticket',
+    'serverinfo', 'slowmode', 'softban', 'suggestion', 'timeout', 'timedmessage', 'unban', 'unlock', 'untimeout',
     'uptime', 'usernotes', 'verification', 'verify', 'warn', 'warnings', 'whois',
 ]);
 
