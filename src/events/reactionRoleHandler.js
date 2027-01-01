@@ -1,3 +1,4 @@
+import { PermissionsBitField } from 'discord.js';
 async function resolveReaction(reaction) {
   if (reaction.partial) await reaction.fetch();
   if (reaction.message?.partial) await reaction.message.fetch();
@@ -18,7 +19,7 @@ export async function handleReactionRole(reaction, user, client, action) {
   const role = await guild.roles.fetch(mapping.roleId).catch(() => null);
   if (!role || role.managed || role.id === guild.id) return;
   const botMember = guild.members.me || await guild.members.fetch(client.user.id).catch(() => null);
-  if (!botMember?.permissions.has('ManageRoles') || role.position >= botMember.roles.highest.position) return;
+  if (!botMember?.permissions.has(PermissionsBitField.Flags.ManageRoles) || role.position >= botMember.roles.highest.position) return;
   if (action === 'add') {
     if (!member.roles.cache.has(role.id)) await member.roles.add(role, 'Pluto reaction role');
   } else if (member.roles.cache.has(role.id)) {
