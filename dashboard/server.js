@@ -222,7 +222,7 @@ function robloxVerificationState(raw) {
   if (!equal(signature, parts[1])) return null;
   try {
     const state = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
-    if (!/^\\d{17,20}$/.test(state.guildId) || !/^\\d{17,20}$/.test(state.userId) ||
+    if (!/^\d{17,20}$/.test(state.guildId) || !/^\d{17,20}$/.test(state.userId) ||
         !/^[a-f0-9]{48}$/.test(state.nonce) || !Number.isFinite(Number(state.expiresAt)) ||
         Number(state.expiresAt) < Date.now() || Number(state.expiresAt) > Date.now() + 660000) return null;
     return state;
@@ -307,7 +307,7 @@ app.get('/roblox/callback', async (req, res) => {
       headers: { Authorization: 'Bearer ' + token.access_token, Accept: 'application/json' },
     });
     const profile = await profileResponse.json().catch(() => ({}));
-    if (!profileResponse.ok || !/^\\d{1,20}$/.test(String(profile.sub || ''))) {
+    if (!profileResponse.ok || !/^\d{1,20}$/.test(String(profile.sub || ''))) {
       throw new Error('Roblox did not return a valid account identity.');
     }
 
@@ -318,7 +318,7 @@ app.get('/roblox/callback', async (req, res) => {
     const cfg = await db.get('guild:' + state.guildId + ':config', {});
     const verification = cfg?.verification;
     if (!verification?.enabled || !['roblox', 'both'].includes(verification.mode || 'general') ||
-        !/^\\d{17,20}$/.test(verification.roleId || '')) {
+        !/^\d{17,20}$/.test(verification.roleId || '')) {
       return res.status(403).send(verificationPage('Verification unavailable', 'This server is no longer configured for Roblox verification. Return to Discord and contact server staff.'));
     }
 
@@ -392,7 +392,7 @@ app.get('/roblox/callback', async (req, res) => {
     }
 
     const guild = await discord('/guilds/' + state.guildId, auth);
-    if (verification.logChannelId && /^\\d{17,20}$/.test(verification.logChannelId)) {
+    if (verification.logChannelId && /^\d{17,20}$/.test(verification.logChannelId)) {
       await discord('/channels/' + verification.logChannelId + '/messages', {
         method: 'POST',
         headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json' },
