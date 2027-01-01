@@ -51,7 +51,9 @@ const VerificationConfigSchema = z
     roleId: z.string().optional(),
     message: z.string().optional(),
     buttonText: z.string().default('Verify'),
-    provider: z.enum(['discord_oauth2']).optional(),
+    provider: z.enum(['discord_oauth2', 'roblox_oauth2']).optional(),
+    mode: z.enum(['general', 'roblox', 'both']).optional(),
+    lockdownEnabled: z.boolean().optional(),
     logChannelId: z.string().nullable().optional(),
     autoVerify: AutoVerifyConfigSchema
   })
