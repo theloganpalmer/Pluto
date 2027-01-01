@@ -2,24 +2,17 @@ import crypto from 'node:crypto';
 import { db } from '../utils/database/wrapper.js';
 
 const SECRET = process.env.VERIFICATION_OAUTH_SECRET || '';
-const CLIENT_ID = process.env.ROBLOX_CLIENT_ID || '';
-const REDIRECT_URI = process.env.ROBLOX_REDIRECT_URI || 'https://useplutobot.xyz/roblox/callback';
+const DASHBOARD_HOST = process.env.DASHBOARD_URL || process.env.RAILWAY_SERVICE_PLUTO_DASHBOARD_URL || 'https://useplutobot.xyz';
+const DASHBOARD_URL = (/^https?:\\/\\//i.test(DASHBOARD_HOST) ? DASHBOARD_HOST : 'https://' + DASHBOARD_HOST).replace(/\\/$/, '');
 const STATE_TTL_SECONDS = 600;
-
-export function getRobloxRedirectUri() {
-  return REDIRECT_URI;
-}
 
 export async function getRobloxLinkByDiscordId(discordId) {
   return db.get('pluto:roblox-link:discord:' + String(discordId), null);
 }
 
 export async function createRobloxAuthorizationUrl(guildId, discordId) {
-  if (!CLIENT_ID || !process.env.ROBLOX_CLIENT_SECRET || SECRET.length < 32) {
-    throw new Error('Roblox OAuth is not configured on Pluto Dashboard.');
-  }
-  if (!/^https:\/\//i.test(REDIRECT_URI)) {
-    throw new Error('ROBLOX_REDIRECT_URI must be an HTTPS URL.');
+  if (!DASHBOARD_URL || SECRET.length < 32) {
+    throw new Error('Roblox OAuth is not configured on Pluto.');
   }
 
   const nonce = crypto.randomBytes(24).toString('hex');
@@ -38,18 +31,9 @@ export async function createRobloxAuthorizationUrl(guildId, discordId) {
     guildId: String(guildId),
     userId: String(discordId),
     verifier,
+    challenge,
     expiresAt,
   }, STATE_TTL_SECONDS);
 
-  const query = new URLSearchParams({
-    client_id: CLIENT_ID,
-    redirect_uri: REDIRECT_URI,
-    response_type: 'code',
-    scope: 'openid profile',
-    state: payload + '.' + signature,
-    nonce,
-    code_challenge: challenge,
-    code_challenge_method: 'S256',
-  });
-  return 'https://apis.roblox.com/oauth/v1/authorize?' + query.toString();
+  return DASHBOARD_URL + '/roblox/start?state=' + encodeURIComponent(payload + '.' + signature);
 }
