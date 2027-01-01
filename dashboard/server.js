@@ -284,6 +284,38 @@ app.get('/roblox/callback', async (req, res) => {
         saved.expiresAt < Date.now() || !saved.verifier) {
       return res.status(400).send(verificationPage('Link expired', 'This verification link was already used or has expired. Return to Discord and run /verify again.'));
     }
+    if (state.flow === 'manage') {
+      await db.delete(stateKey);
+      const clientId = process.env.ROBLOX_CLIENT_ID;
+      const clientSecret = process.env.ROBLOX_CLIENT_SECRET;
+      const redirectUri = process.env.ROBLOX_REDIRECT_URI || 'https://useplutobot.xyz/roblox/callback';
+      if (!clientId || !clientSecret) throw new Error('Roblox OAuth credentials are not configured.');
+      const form = new URLSearchParams({ grant_type: 'authorization_code', code: String(req.query.code), client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri, code_verifier: saved.verifier });
+      const tokenResponse = await fetch('https://apis.roblox.com/oauth/v1/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: form });
+      const token = await tokenResponse.json().catch(() => ({}));
+      if (!tokenResponse.ok || !token.access_token) throw new Error('Roblox OAuth token exchange failed: ' + (token.error || tokenResponse.status));
+      const profileResponse = await fetch('https://apis.roblox.com/oauth/v1/userinfo', { headers: { Authorization: 'Bearer ' + token.access_token, Accept: 'application/json' } });
+      const profile = await profileResponse.json().catch(() => ({}));
+      if (!profileResponse.ok || !/^\\d{1,20}$/.test(String(profile.sub || ''))) throw new Error('Roblox did not return a valid account identity.');
+      const encryptionKey = crypto.scryptSync(VERIFY_SECRET, 'pluto-roblox-group-oauth-v1', 32);
+      const encrypt = value => {
+        const iv = crypto.randomBytes(12);
+        const cipher = crypto.createCipheriv('aes-256-gcm', encryptionKey, iv);
+        const ciphertext = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
+        return { version: 1, iv: iv.toString('base64url'), tag: cipher.getAuthTag().toString('base64url'), data: ciphertext.toString('base64url') };
+      };
+      const record = {
+        guildId: state.guildId, discordUserId: state.userId, robloxUserId: String(profile.sub),
+        username: profile.preferred_username || profile.nickname || profile.name || 'Roblox user',
+        displayName: profile.name || profile.nickname || profile.preferred_username || 'Roblox user',
+        linkedAt: new Date().toISOString(), scopes: ['openid', 'profile', 'group:read', 'group:write'],
+        token: encrypt({ accessToken: token.access_token, refreshToken: token.refresh_token || null, expiresAt: Date.now() + Number(token.expires_in || 3600) * 1000 }),
+        groupId: null, groupName: null,
+      };
+      await db.set('pluto:roblox-group-connection:' + state.guildId, record);
+      return res.redirect('/?roblox=connected&guild=' + encodeURIComponent(state.guildId) + '#roblox');
+    }
+
     await db.delete(stateKey);
 
     const clientId = process.env.ROBLOX_CLIENT_ID;
@@ -705,6 +737,74 @@ async function commands() {
   return found.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
 }
 let commandCache;
+
+app.post('/api/guilds/:guildId/roblox/connect', requireSession, authorizeGuild, async (req, res) => {
+  try {
+    const clientId = process.env.ROBLOX_CLIENT_ID;
+    const clientSecret = process.env.ROBLOX_CLIENT_SECRET;
+    if (!clientId || !clientSecret || VERIFY_SECRET.length < 32) return res.status(503).json({ error: 'Roblox OAuth is not configured on Pluto.' });
+    const nonce = crypto.randomBytes(24).toString('hex');
+    const verifier = crypto.randomBytes(32).toString('base64url');
+    const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+    const expiresAt = Date.now() + 10 * 60 * 1000;
+    const payload = Buffer.from(JSON.stringify({ flow: 'manage', guildId: String(req.params.guildId), userId: String(req.session.user.id), nonce, expiresAt })).toString('base64url');
+    const signature = crypto.createHmac('sha256', VERIFY_SECRET).update(payload).digest('base64url');
+    await db.set('temp:pluto_roblox_state:' + nonce, { flow: 'manage', guildId: String(req.params.guildId), userId: String(req.session.user.id), verifier, expiresAt }, 600);
+    const redirectUri = process.env.ROBLOX_REDIRECT_URI || 'https://useplutobot.xyz/roblox/callback';
+    const query = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'openid profile group:read group:write', state: payload + '.' + signature, code_challenge: challenge, code_challenge_method: 'S256' });
+    return res.json({ url: 'https://apis.roblox.com/oauth/v1/authorize?' + query.toString() });
+  } catch (error) { console.error('Roblox management OAuth start failed:', error.message); return res.status(500).json({ error: 'Could not start Roblox authorization.' }); }
+});
+
+app.get('/api/guilds/:guildId/roblox', requireSession, authorizeGuild, async (req, res) => {
+  const record = await db.get('pluto:roblox-group-connection:' + req.params.guildId, null);
+  if (!record) return res.json({ connected: false, group: null });
+  return res.json({ connected: true, account: { id: record.robloxUserId, username: record.username, displayName: record.displayName, linkedAt: record.linkedAt }, group: record.groupId ? { id: record.groupId, name: record.groupName } : null });
+});
+
+app.post('/api/guilds/:guildId/roblox/group', requireSession, authorizeGuild, async (req, res) => {
+  try {
+    const groupId = String(req.body?.groupId || '').trim();
+    if (!/^\\d{1,20}$/.test(groupId) || BigInt(groupId) <= 0n) return res.status(400).json({ error: 'Enter a valid Roblox group ID.' });
+    const key = 'pluto:roblox-group-connection:' + req.params.guildId;
+    const record = await db.get(key, null);
+    if (!record?.token) return res.status(409).json({ error: 'Connect a Roblox account before selecting a group.' });
+    const secret = crypto.scryptSync(VERIFY_SECRET, 'pluto-roblox-group-oauth-v1', 32);
+    const stored = record.token;
+    const decipher = crypto.createDecipheriv('aes-256-gcm', secret, Buffer.from(stored.iv, 'base64url'));
+    decipher.setAuthTag(Buffer.from(stored.tag, 'base64url'));
+    const token = JSON.parse(Buffer.concat([decipher.update(Buffer.from(stored.data, 'base64url')), decipher.final()]).toString('utf8'));
+    let accessToken = token.accessToken;
+    if (token.expiresAt < Date.now() + 60000 && token.refreshToken) {
+      const form = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: token.refreshToken, client_id: process.env.ROBLOX_CLIENT_ID, client_secret: process.env.ROBLOX_CLIENT_SECRET });
+      const refreshedResponse = await fetch('https://apis.roblox.com/oauth/v1/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: form });
+      const refreshed = await refreshedResponse.json().catch(() => ({}));
+      if (!refreshedResponse.ok || !refreshed.access_token) return res.status(401).json({ error: 'Roblox authorization expired. Reconnect the account.' });
+      accessToken = refreshed.access_token;
+      token.refreshToken = refreshed.refresh_token || token.refreshToken;
+      token.expiresAt = Date.now() + Number(refreshed.expires_in || 3600) * 1000;
+      const iv = crypto.randomBytes(12), cipher = crypto.createCipheriv('aes-256-gcm', secret, iv);
+      const encrypted = Buffer.concat([cipher.update(JSON.stringify(token), 'utf8'), cipher.final()]);
+      record.token = { version: 1, iv: iv.toString('base64url'), tag: cipher.getAuthTag().toString('base64url'), data: encrypted.toString('base64url') };
+    }
+    const response = await fetch('https://apis.roblox.com/cloud/v2/groups/' + encodeURIComponent(groupId) + '/roles?maxPageSize=20', { headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' } });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) return res.status(response.status === 403 ? 403 : 400).json({ error: response.status === 403 ? 'The connected Roblox account cannot manage or view this group with the granted permissions.' : 'Roblox could not load this group. Check the group ID and try again.' });
+    record.groupId = groupId;
+    record.groupName = body.group?.name || body.name || ('Group ' + groupId);
+    record.roles = (body.groupRoles || body.roles || []).map(role => ({ id: role.id || role.roleId, name: role.displayName || role.name, rank: role.rank })).filter(role => role.id);
+    record.token = record.token || stored;
+    record.updatedAt = new Date().toISOString();
+    await db.set(key, record);
+    return res.json({ success: true, group: { id: record.groupId, name: record.groupName }, roles: record.roles });
+  } catch (error) { console.error('Roblox group selection failed:', error.message); return res.status(500).json({ error: 'Could not connect that Roblox group.' }); }
+});
+
+app.delete('/api/guilds/:guildId/roblox', requireSession, authorizeGuild, async (req, res) => {
+  await db.delete('pluto:roblox-group-connection:' + req.params.guildId);
+  return res.json({ success: true });
+});
+
 app.get('/api/commands', requireSession, async (_req, res) => {
   commandCache ||= await commands();
   res.json({ commands: commandCache });
