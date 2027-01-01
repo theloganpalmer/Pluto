@@ -3,7 +3,7 @@ import { infoEmbed, successEmbed } from '../../utils/embeds.js';
 import { verifyUser } from '../../services/verificationService.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 import { getGuildConfig } from '../../services/config/guildConfig.js';
-import { createRobloxAuthorizationUrl, getRobloxLinkByDiscordId } from '../../services/robloxOAuthService.js';
+import { createRobloxAuthorizationUrl, createDiscordAuthorizationUrl, getRobloxLinkByDiscordId } from '../../services/robloxOAuthService.js';
 
 export default {
   data: new SlashCommandBuilder()
@@ -43,7 +43,31 @@ export default {
 
     if (pendingPanel) {
       const requiresRoblox = pendingPanel.mode === 'roblox' || pendingPanel.mode === 'both';
-      if (requiresRoblox && !linked) {
+      if (!requiresRoblox) {
+        try {
+          const url = await createDiscordAuthorizationUrl(interaction.guildId, interaction.user.id, pendingPanel.id);
+          return InteractionHelper.safeReply(interaction, {
+            embeds: [{ color: 0xA78BFA, title: 'Verify with Discord', description: 'Continue with Discord to confirm your account. Pluto only receives your Discord identity. This link is tied to your Discord account and expires in 10 minutes.', footer: { text: 'Pluto ✦ Secure Discord Verification' } }],
+            components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setLabel('Continue with Discord').setStyle(ButtonStyle.Link).setURL(url))],
+            flags: MessageFlags.Ephemeral,
+          });
+        } catch (error) {
+          return InteractionHelper.safeReply(interaction, { embeds: [infoEmbed('Discord Verification Unavailable', error.message || 'Please contact a server administrator.')], flags: MessageFlags.Ephemeral });
+        }
+      }
+      if (!requiresRoblox) {
+      try {
+        const url = await createDiscordAuthorizationUrl(interaction.guildId, interaction.user.id);
+        return InteractionHelper.safeReply(interaction, {
+          embeds: [{ color: 0xA78BFA, title: 'Verify with Discord', description: 'Continue with Discord to confirm your account. Pluto only receives your Discord identity. This link is tied to your Discord account and expires in 10 minutes.', footer: { text: 'Pluto ✦ Secure Discord Verification' } }],
+          components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setLabel('Continue with Discord').setStyle(ButtonStyle.Link).setURL(url))],
+          flags: MessageFlags.Ephemeral,
+        });
+      } catch (error) {
+        return InteractionHelper.safeReply(interaction, { embeds: [infoEmbed('Discord Verification Unavailable', error.message || 'Please contact a server administrator.')], flags: MessageFlags.Ephemeral });
+      }
+    }
+    if (requiresRoblox && !linked) {
         try {
           const url = await createRobloxAuthorizationUrl(interaction.guildId, interaction.user.id, pendingPanel.id);
           return InteractionHelper.safeReply(interaction, {
