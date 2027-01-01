@@ -52,13 +52,14 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     activity: { enabled: false, quotaMinutes: 120, minimumRank: 2, heartbeatSeconds: 60, integrationKeyHash: null },
     applications: { enabled: false, title: 'Staff Application', description: '', questions: [], autoRankRoleId: null },
     sessions: [],
+    inactivityNotices: [],
     staff: {},
     roleBinds: [],
     audit: []
   });
   async function stateFor(guildId) {
     const saved = await db.get(dataKey(guildId), {});
-    return { ...defaults(), ...(saved || {}), activity: { ...defaults().activity, ...(saved?.activity || {}) }, applications: { ...defaults().applications, ...(saved?.applications || {}) }, staff: saved?.staff || {}, roleBinds: saved?.roleBinds || [], sessions: saved?.sessions || [], audit: saved?.audit || [] };
+    return { ...defaults(), ...(saved || {}), activity: { ...defaults().activity, ...(saved?.activity || {}) }, applications: { ...defaults().applications, ...(saved?.applications || {}) }, staff: saved?.staff || {}, roleBinds: saved?.roleBinds || [], sessions: saved?.sessions || [], inactivityNotices: saved?.inactivityNotices || [], audit: saved?.audit || [] };
   }
   async function save(guildId, state) { await db.set(dataKey(guildId), state); }
   async function audit(guildId, state, action, detail, actor) {
@@ -83,6 +84,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       activity: activityRows.filter(Boolean).sort((a,b) => (b.totalMinutes || 0) - (a.totalMinutes || 0)).slice(0, 100),
       applicationsList: (Array.isArray(applications) ? applications : []).slice(-100).reverse(),
       sessions: state.sessions.slice(0, 50),
+      inactivityNotices: state.inactivityNotices.slice(0, 100),
       staff: state.staff,
       audit: state.audit.slice(0, 30)
     });
@@ -119,6 +121,37 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     state.activity.enabled = true;
     await audit(guildId, state, 'activity_integration_created', 'Generated a new Roblox Studio integration key.', session.user);
     json(res, 200, { key, script: buildStudioScript(guildId, connection.groupId, key, state.activity.minimumRank, process.env.DASHBOARD_URL || 'https://useplutobot.xyz') });
+  });
+
+
+  route('post', '/activity/:userId/reset', async (req, res, guildId, session) => {
+    if (!validId(req.params.userId)) return json(res, 400, { error: 'Invalid Roblox user ID.' });
+    const scope = req.body?.scope === 'all' ? 'all' : 'week';
+    const key = 'pluto:roblox-activity:' + guildId + ':' + req.params.userId;
+    const current = await db.get(key, null);
+    if (!current) return json(res, 404, { error: 'No activity record exists for this user.' });
+    if (scope === 'all') current.totalMinutes = 0;
+    current.weeklyMinutes = 0;
+    current.weekKey = new Date().toISOString().slice(0, 10);
+    current.lastResetAt = new Date().toISOString();
+    await db.set(key, current);
+    const state = await stateFor(guildId);
+    await audit(guildId, state, 'activity_reset', 'Reset ' + scope + ' activity for Roblox user ' + req.params.userId + '.', session.user);
+    json(res, 200, { ok: true, activity: current });
+  });
+
+  route('post', '/activity/inactivity/:noticeId/review', async (req, res, guildId, session) => {
+    const status = String(req.body?.status || '');
+    if (!['approved', 'rejected'].includes(status)) return json(res, 400, { error: 'Choose approved or rejected.' });
+    const state = await stateFor(guildId);
+    const notice = state.inactivityNotices.find(item => item.id === req.params.noticeId);
+    if (!notice) return json(res, 404, { error: 'Inactivity notice not found.' });
+    notice.status = status;
+    notice.reviewedAt = new Date().toISOString();
+    notice.reviewerId = session.user.id;
+    notice.reviewNote = safeText(req.body?.note, 300);
+    await audit(guildId, state, 'inactivity_' + status, status + ' inactivity notice for ' + notice.username + '.', session.user);
+    json(res, 200, { ok: true, notice });
   });
 
   route('post', '/rank', async (req, res, guildId, session) => {
@@ -318,6 +351,28 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     } catch (error) { console.warn('[Roblox session scheduler]', error.message); }
   }, 60000);
   reminderTimer.unref?.();
+
+
+  app.post('/api/roblox/activity/:guildId/inactivity', async (req, res) => {
+    try {
+      const guildId = String(req.params.guildId || '');
+      if (!validId(guildId)) return json(res, 400, { error: 'Invalid server ID.' });
+      const state = await stateFor(guildId);
+      const supplied = String(req.headers['x-pluto-key'] || '');
+      const hash = crypto.createHash('sha256').update(supplied).digest('hex');
+      const expected = String(state.activity.integrationKeyHash || '');
+      if (!state.activity.enabled || !expected || hash.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(expected))) return json(res, 401, { error: 'Invalid integration key.' });
+      const userId = String(req.body?.userId || '');
+      const username = safeText(req.body?.username, 40);
+      const reason = safeText(req.body?.reason, 500);
+      const until = new Date(req.body?.until);
+      if (!validId(userId) || !username || !reason || !Number.isFinite(until.getTime()) || until.getTime() < Date.now() || until.getTime() > Date.now() + 90 * 86400000) return json(res, 400, { error: 'Provide a valid staff user, reason and end date within 90 days.' });
+      state.inactivityNotices.unshift({ id: crypto.randomUUID(), userId, username, reason, until: until.toISOString(), status: 'pending', submittedAt: new Date().toISOString(), reviewedAt: null, reviewerId: null });
+      state.inactivityNotices = state.inactivityNotices.slice(0, 200);
+      await save(guildId, state);
+      json(res, 201, { ok: true, message: 'Inactivity notice submitted for review.' });
+    } catch (error) { console.warn('[Roblox inactivity notice]', error.message); json(res, 500, { error: 'Could not submit inactivity notice.' }); }
+  });
 
   app.post('/api/roblox/activity/:guildId/heartbeat', async (req, res) => {
     try {
