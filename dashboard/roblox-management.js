@@ -405,13 +405,45 @@ function buildStudioScript(guildId, groupId, key, minimumRank, baseUrl) {
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local ENDPOINT = "${baseUrl}/api/roblox/activity/${guildId}/heartbeat"
+local INACTIVITY_ENDPOINT = "${baseUrl}/api/roblox/activity/${guildId}/inactivity"
 local INTEGRATION_KEY = "${key}"
 local GROUP_ID = ${groupId}
 local MINIMUM_RANK = ${minimumRank}
 local INTERVAL_SECONDS = 60
 
+local function submitInactivity(player, days, reason)
+    local ok, response = pcall(function()
+        return HttpService:RequestAsync({
+            Url = INACTIVITY_ENDPOINT,
+            Method = "POST",
+            Headers = { ["Content-Type"] = "application/json", ["X-Pluto-Key"] = INTEGRATION_KEY },
+            Body = HttpService:JSONEncode({
+                userId = tostring(player.UserId),
+                username = player.Name,
+                reason = reason,
+                until = os.date("!%Y-%m-%dT%H:%M:%SZ", os.time() + days * 86400)
+            })
+        })
+    end)
+    if not ok or not response.Success then
+        warn("[Pluto] Could not submit inactivity notice for " .. player.Name)
+    end
+end
+
+Players.PlayerAdded:Connect(function(player)
+    player.Chatted:Connect(function(message)
+        local daysText, reason = string.match(message, "^/inactive%s+(%d+)%s+(.+)$")
+        local days = tonumber(daysText)
+        if not days or days < 1 or days > 90 or not reason then return end
+        local ok, rank = pcall(function() return player:GetRankInGroupAsync(GROUP_ID) end)
+        if ok and rank >= MINIMUM_RANK then
+            submitInactivity(player, days, reason)
+        end
+    end)
+end)
+
 local function sendHeartbeat()
-    local ids = {}
+    local ids = {
     for _, player in ipairs(Players:GetPlayers()) do
         local ok, rank = pcall(function() return player:GetRankInGroupAsync(GROUP_ID) end)
         if ok and rank >= MINIMUM_RANK then
