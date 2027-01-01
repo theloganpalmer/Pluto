@@ -83,6 +83,26 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     await save(guildId, state);
     const actorName = safeText(actor?.global_name || actor?.username || actor?.id || 'A staff member', 80);
     const description = safeText(detail, 900);
+    const actionLabels = {
+      settings_updated: 'Management settings updated',
+      activity_integration_created: 'Activity integration created',
+      activity_reset: 'Activity quota reset',
+      inactivity_approved: 'Inactivity request approved',
+      inactivity_rejected: 'Inactivity request rejected',
+      rank_changed: 'Roblox rank updated',
+      application_accepted: 'Application accepted',
+      application_rejected: 'Application rejected',
+      staff_note: 'Staff note added',
+      staff_warning: 'Staff warning issued',
+      staff_strike: 'Staff strike issued',
+      role_binds_updated: 'Role bindings updated',
+      role_bind_sync: 'Role binding synchronization completed',
+      session_created: 'Session created',
+      session_updated: 'Session updated',
+      session_cancelled: 'Session cancelled',
+      session_attendance: 'Session attendance recorded'
+    };
+    const actionLabel = actionLabels[action] || safeText(action.replace(/_/g, ' ').replace(/\\b\\w/g, value => value.toUpperCase()), 90);
     const config = await db.get('guild:' + guildId + ':config', {}) || {};
     const auditChannelId = config.logging?.channels?.audit ?? config.logging?.channelId ?? config.logChannelId ?? config.modLogChannelId;
     if (auditChannelId) {
@@ -90,7 +110,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
         await discord('/channels/' + auditChannelId + '/messages', {
           method: 'POST',
           headers: { Authorization: 'Bot ' + botToken, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ embeds: [{ title: 'Roblox Management · ' + safeText(action.replace(/_/g, ' '), 90), description: '**Action:** ' + description + '\\n**Staff member:** ' + actorName + (actor?.id ? ' (<@' + actor.id + '>)' : ''), color: 0xA78BFA, footer: { text: 'Pluto Roblox Management · Audit Log' }, timestamp: entry.at }], allowed_mentions: { parse: [], users: actor?.id ? [actor.id] : [] } })
+          body: JSON.stringify({ embeds: [{ title: actionLabel, description: '**Details:** ' + description + '\\n**Staff member:** ' + actorName + (actor?.id ? ' (<@' + actor.id + '>)' : ''), color: 0xA78BFA, footer: { text: 'Roblox Management Audit Log' }, timestamp: entry.at }], allowed_mentions: { parse: [], users: actor?.id ? [actor.id] : [] } })
         });
       } catch (error) { console.warn('[Roblox Management] Audit log delivery failed:', error.message); }
     } else console.warn('[Roblox Management] No Audit channel is configured for guild ' + guildId + '.');
@@ -106,7 +126,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
         await discord('/channels/' + dm.id + '/messages', {
           method: 'POST',
           headers: { Authorization: 'Bot ' + botToken, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ embeds: [{ title: 'Roblox Management Update', description: '**' + description + '**  |  **Reviewed by:** ' + actorName + (actor?.id ? ' (<@' + actor.id + '>)' : ''), color: 0xA78BFA, footer: { text: 'Pluto · Roblox Management' }, timestamp: entry.at }], allowed_mentions: { parse: [], users: actor?.id ? [actor.id] : [] } })
+          body: JSON.stringify({ embeds: [{ title: actionLabel, description: '**Details:** ' + description + '\\n**Actioned by:** ' + actorName + (actor?.id ? ' (<@' + actor.id + '>)' : ''), color: 0xA78BFA, timestamp: entry.at }], allowed_mentions: { parse: [], users: actor?.id ? [actor.id] : [] } })
         });
       } catch (error) { console.warn('[Roblox Management] DM delivery failed for ' + recipientId + ':', error.message); }
     }
