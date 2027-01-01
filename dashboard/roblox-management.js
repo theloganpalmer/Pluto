@@ -67,6 +67,19 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     state.audit = state.audit.slice(0, 200);
     await save(guildId, state);
   }
+  async function syncDiscordRolesForRobloxUser(guildId, robloxUserId, currentRoleId) {
+    const state = await stateFor(guildId);
+    const link = await db.get('pluto:roblox-link:roblox:' + robloxUserId, null);
+    if (!link?.discordId || !state.roleBinds.length) return { synced: 0 };
+    let synced = 0;
+    for (const bind of state.roleBinds) {
+      const method = String(bind.robloxRoleId) === String(currentRoleId) ? 'PUT' : 'DELETE';
+      await discord('/guilds/' + guildId + '/members/' + link.discordId + '/roles/' + bind.discordRoleId, { method, headers: { Authorization: 'Bot ' + botToken } });
+      synced++;
+    }
+    return { synced };
+  }
+
   const route = (method, path, handler) => app[method](prefix + path, requireSession, authorizeGuild, async (req, res) => {
     try { await handler(req, res, req.params.guildId, req.session); }
     catch (error) { console.error('[Roblox Management]', method.toUpperCase(), path, error.message); json(res, 400, { error: error.message || 'Roblox Management request failed.' }); }
@@ -170,6 +183,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       if (!validId(targetId)) return json(res, 404, { error: 'Roblox could not find that username.' });
     }
     const result = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(targetId) + ':assignRole', { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + roleId }) });
+    await syncDiscordRolesForRobloxUser(guildId, targetId, roleId).catch(error => console.warn('[Roblox role bind sync]', error.message));
     const state = await stateFor(guildId);
     const staff = state.staff[targetId] || { warnings: [], notes: [], rankHistory: [] };
     staff.rankHistory = staff.rankHistory || [];
@@ -218,6 +232,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       }
       if (role && validId(targetId)) {
         await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(targetId) + ':assignRole', { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id }) });
+        await syncDiscordRolesForRobloxUser(guildId, targetId, role.id).catch(error => console.warn('[Roblox application role bind sync]', error.message));
         const profile = state.staff[targetId] || { warnings: [], notes: [], rankHistory: [] };
         profile.rankHistory = profile.rankHistory || [];
         profile.rankHistory.unshift({ roleId: String(role.id), roleName: role.name, changedAt: new Date().toISOString(), changedBy: session.user.id, source: 'application' });
@@ -338,6 +353,11 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
         let changed = false;
         for (const item of state.sessions) {
           const start = new Date(item.startsAt).getTime();
+          if (item.status === 'scheduled' && Number.isFinite(start) && start > Date.now() && start <= Date.now() + 15 * 60000 && !item.reminderSent) {
+            item.reminderSent = true;
+            changed = true;
+            if (item.channelId) await discord('/channels/' + item.channelId + '/messages', { method: 'POST', headers: { Authorization: 'Bot ' + botToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ content: 'Reminder: the Roblox ' + item.type.toLowerCase() + ' **' + item.title + '** starts in 15 minutes. Host: ' + item.host + '.' }) }).catch(() => {});
+          }
           if (item.status === 'scheduled' && Number.isFinite(start) && start <= Date.now() && !item.startedNoticeSent) {
             item.status = 'in_progress';
             item.startedNoticeSent = true;
