@@ -347,8 +347,22 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       const username = safeText(req.body?.username, 40);
       const answers = Array.isArray(req.body?.answers) ? req.body.answers.slice(0, 15).map(a => safeText(a, 1500)) : [];
       if (!username || answers.length !== (state.applications.questions || []).length || answers.some(a => !a)) return json(res, 400, { error: 'Complete your username and every application question.' });
+      let robloxUserId = validId(req.body?.robloxUserId) ? String(req.body.robloxUserId) : '';
+      if (!robloxUserId) {
+        const lookup = await fetch('https://users.roblox.com/v1/usernames/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usernames: [username], excludeBannedUsers: true }) });
+        const result = await lookup.json().catch(() => ({}));
+        robloxUserId = String(result.data?.[0]?.id || '');
+      }
+      if (!validId(robloxUserId)) return json(res, 400, { error: 'Roblox could not verify that username. Check the spelling and try again.' });
+      if (Number(state.applications.minimumRank || 0) > 0) {
+        const { record } = await accessFor(guildId);
+        const membership = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(robloxUserId));
+        const rolePaths = [...(Array.isArray(membership.roles) ? membership.roles : []), ...(membership.role ? [membership.role] : [])].map(item => typeof item === 'string' ? item : item.path || item.role || '');
+        const currentRole = (record.roles || []).find(role => rolePaths.some(path => String(path).endsWith('/' + role.id)));
+        if (!currentRole || Number(currentRole.rank || 0) < Number(state.applications.minimumRank)) return json(res, 403, { error: 'You do not meet the minimum Roblox group rank required for this application.' });
+      }
       const rows = await db.get('pluto:roblox-applications:' + guildId, []);
-      rows.push({ id: crypto.randomUUID(), username, robloxUserId: validId(req.body?.robloxUserId) ? String(req.body.robloxUserId) : null, answers, status: 'pending', submittedAt: new Date().toISOString(), reviewedAt: null, reviewerId: null, reviewerNote: '' });
+      rows.push({ id: crypto.randomUUID(), username, robloxUserId, answers, status: 'pending', submittedAt: new Date().toISOString(), reviewedAt: null, reviewerId: null, reviewerNote: '' });
       await db.set('pluto:roblox-applications:' + guildId, rows.slice(-1000));
       json(res, 201, { ok: true, message: 'Your application has been submitted.' });
     } catch (error) { console.error('[Roblox public application]', error.message); json(res, 500, { error: 'Could not submit your application.' }); }
@@ -403,6 +417,24 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       await save(guildId, state);
       json(res, 201, { ok: true, message: 'Inactivity notice submitted for review.' });
     } catch (error) { console.warn('[Roblox inactivity notice]', error.message); json(res, 500, { error: 'Could not submit inactivity notice.' }); }
+  });
+
+  app.post('/api/roblox/activity/:guildId/session-attendance', async (req, res) => {
+    try {
+      const guildId = String(req.params.guildId || '');
+      if (!validId(guildId)) return json(res, 400, { error: 'Invalid server ID.' });
+      const state = await stateFor(guildId);
+      const supplied = String(req.headers['x-pluto-key'] || '');
+      const hash = crypto.createHash('sha256').update(supplied).digest('hex');
+      const expected = String(state.activity.integrationKeyHash || '');
+      if (!state.activity.enabled || !expected || hash.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(expected))) return json(res, 401, { error: 'Invalid integration key.' });
+      const sessionItem = state.sessions.find(item => item.id === String(req.body?.sessionId || '') && ['scheduled', 'in_progress'].includes(item.status));
+      const userId = String(req.body?.userId || ''), username = safeText(req.body?.username, 40);
+      if (!sessionItem || !validId(userId) || !username) return json(res, 400, { error: 'Invalid session attendance request.' });
+      if (!sessionItem.attendees.some(item => item.userId === userId)) sessionItem.attendees.push({ username, userId, checkedInAt: new Date().toISOString(), source: 'roblox' });
+      await save(guildId, state);
+      json(res, 200, { ok: true });
+    } catch (error) { console.warn('[Roblox session attendance]', error.message); json(res, 500, { error: 'Could not record session attendance.' }); }
   });
 
   app.post('/api/roblox/activity/:guildId/heartbeat', async (req, res) => {
@@ -470,10 +502,37 @@ local function hookPlayer(player)
     player.Chatted:Connect(function(message)
         local daysText, reason = string.match(message, "^/inactive%s+(%d+)%s+(.+)$")
         local days = tonumber(daysText)
-        if not days or days < 1 or days > 90 or not reason then return end
-        local ok, rank = pcall(function() return player:GetRankInGroupAsync(GROUP_ID) end)
-        if ok and rank >= MINIMUM_RANK then
-            submitInactivity(player, days, reason)
+        if days and days >= 1 and days <= 90 and reason then
+            local ok, rank = pcall(function() return player:GetRankInGroupAsync(GROUP_ID) end)
+            if ok and rank >= MINIMUM_RANK then submitInactivity(player, days, reason) end
+        end
+        local applicationText = string.match(message, "^/apply%s+(.+)$")
+        if applicationText and APPLICATION_TOKEN ~= "" then
+            local answers = {}
+            for answer in string.gmatch(applicationText .. "|", "(.-)|") do table.insert(answers, answer) end
+            local success, response = pcall(function()
+                return HttpService:RequestAsync({
+                    Url = APPLICATION_ENDPOINT,
+                    Method = "POST",
+                    Headers = { ["Content-Type"] = "application/json" },
+                    Body = HttpService:JSONEncode({ username = player.Name, userId = tostring(player.UserId), answers = answers })
+                })
+            end)
+            if not success or not response.Success then warn("[Pluto] In-game application submission failed for " .. player.Name) end
+        end
+        local sessionId = string.match(message, "^/attend%s+([%w_-]+)$")
+        if sessionId then
+            local ok, rank = pcall(function() return player:GetRankInGroupAsync(GROUP_ID) end)
+            if ok and rank >= MINIMUM_RANK then
+                pcall(function()
+                    HttpService:RequestAsync({
+                        Url = ATTENDANCE_ENDPOINT,
+                        Method = "POST",
+                        Headers = { ["Content-Type"] = "application/json", ["X-Pluto-Key"] = INTEGRATION_KEY },
+                        Body = HttpService:JSONEncode({ sessionId = sessionId, username = player.Name, userId = tostring(player.UserId) })
+                    })
+                end)
+            end
         end
     end)
 end
