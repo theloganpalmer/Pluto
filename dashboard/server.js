@@ -1312,6 +1312,7 @@ app.post('/api/support/tickets/:id/close', requireSession, async (req, res) => {
 
 registerRobloxManagementRoutes(app, { db, requireSession, authorizeGuild, verifySecret: VERIFY_SECRET, discord, botToken: BOT_TOKEN });
 
+app.get('/apply', (_req, res) => res.sendFile(path.join(root, 'public', 'apply.html')));
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 app.get(/.*/, (_req, res) => res.sendFile(path.join(root, 'public', 'index.html')));
 app.listen(PORT, '0.0.0.0', () => console.log('Pluto Dashboard listening on port ' + PORT));
