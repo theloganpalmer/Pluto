@@ -41,6 +41,19 @@ async function robloxFetch(path, accessToken, options = {}) {
   if (!response.ok) throw new Error(data.message || data.errors?.[0]?.message || ('Roblox API error ' + response.status));
   return data;
 }
+async function membershipIdFor(groupId, userId, accessToken) {
+  const filter = encodeURIComponent("user == 'users/" + userId + "'");
+  const result = await robloxFetch('/cloud/v2/groups/' + groupId + '/memberships?maxPageSize=10&filter=' + filter, accessToken);
+  const membership = result.groupMemberships?.[0];
+  const resourcePath = membership?.path || membership?.name || '';
+  const marker = '/memberships/';
+  const markerIndex = String(resourcePath).lastIndexOf(marker);
+  const membershipId = markerIndex >= 0 ? String(resourcePath).slice(markerIndex + marker.length) : '';
+  if (!membership || !membershipId || membershipId.includes('/')) {
+    throw new Error('That Roblox user is not a member of the connected group, or Roblox did not return a membership ID.');
+  }
+  return membershipId;
+}
 
 export default {
   data: new SlashCommandBuilder().setName('robloxrank').setDescription('Promote or demote a Roblox group member')
@@ -71,7 +84,8 @@ export default {
         if (!validId(userId)) return interaction.editReply({ content: 'Roblox could not find that username.' });
       }
       const accessToken = await groupToken(record);
-      await robloxFetch('/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(userId) + ':assignRole', accessToken, { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id }) });
+      const membershipId = await membershipIdFor(record.groupId, userId, accessToken);
+      await robloxFetch('/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(membershipId) + ':assignRole', accessToken, { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id }) });
       await client.db.set(connectionKey(guildId), record);
       const link = await client.db.get('pluto:roblox-link:roblox:' + userId, null);
       for (const bind of management.roleBinds || []) {
