@@ -20,7 +20,7 @@ function encryptToken(value) {
   const data = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
   return { version: 1, iv: iv.toString('base64url'), tag: cipher.getAuthTag().toString('base64url'), data: data.toString('base64url') };
 }
-async function groupToken(record) {
+async function groupToken(record, persist) {
   const token = decryptToken(record.token);
   if (token.expiresAt < Date.now() + 60000) {
     if (!token.refreshToken) throw new Error('Roblox authorization expired. Reconnect the account in the dashboard.');
@@ -32,6 +32,7 @@ async function groupToken(record) {
     token.refreshToken = refreshed.refresh_token || token.refreshToken;
     token.expiresAt = Date.now() + Number(refreshed.expires_in || 900) * 1000;
     record.token = encryptToken(token);
+    if (typeof persist === 'function') await persist(record);
   }
   return token.accessToken;
 }
@@ -83,7 +84,7 @@ export default {
         userId = String(result.data?.[0]?.id || '');
         if (!validId(userId)) return interaction.editReply({ content: 'Roblox could not find that username.' });
       }
-      const accessToken = await groupToken(record);
+      const accessToken = await groupToken(record, updated => client.db.set(connectionKey(guildId), updated));
       const membershipId = await membershipIdFor(record.groupId, userId, accessToken);
       const assignment = await robloxFetch('/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(membershipId) + ':assignRole', accessToken, { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id }) });
       await client.db.set(connectionKey(guildId), record);
