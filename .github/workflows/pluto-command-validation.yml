@@ -2,6 +2,7 @@ name: Pluto JavaScript validation
 on:
   push:
     branches:
+      - main
       - pluto-command-rebuild
   pull_request:
     branches:
@@ -17,6 +18,6 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Check JavaScript syntax
-        run: find src scripts -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+        run: find src scripts dashboard -type f -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Load every approved Pluto command
         run: node scripts/validate-pluto-commands.js
