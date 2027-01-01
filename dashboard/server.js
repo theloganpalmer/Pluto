@@ -296,7 +296,7 @@ app.get('/roblox/callback', async (req, res) => {
       if (!tokenResponse.ok || !token.access_token) throw new Error('Roblox OAuth token exchange failed: ' + (token.error || tokenResponse.status));
       const profileResponse = await fetch('https://apis.roblox.com/oauth/v1/userinfo', { headers: { Authorization: 'Bearer ' + token.access_token, Accept: 'application/json' } });
       const profile = await profileResponse.json().catch(() => ({}));
-      if (!profileResponse.ok || !/^\\d{1,20}$/.test(String(profile.sub || ''))) throw new Error('Roblox did not return a valid account identity.');
+      if (!profileResponse.ok || !/^\d{1,20}$/.test(String(profile.sub || ''))) throw new Error('Roblox did not return a valid account identity.');
       const encryptionKey = crypto.scryptSync(VERIFY_SECRET, 'pluto-roblox-group-oauth-v1', 32);
       const encrypt = value => {
         const iv = crypto.randomBytes(12);
@@ -765,7 +765,7 @@ app.get('/api/guilds/:guildId/roblox', requireSession, authorizeGuild, async (re
 app.post('/api/guilds/:guildId/roblox/group', requireSession, authorizeGuild, async (req, res) => {
   try {
     const groupId = String(req.body?.groupId || '').trim();
-    if (!/^\\d{1,20}$/.test(groupId) || BigInt(groupId) <= 0n) return res.status(400).json({ error: 'Enter a valid Roblox group ID.' });
+    if (!/^\d{1,20}$/.test(groupId) || BigInt(groupId) <= 0n) return res.status(400).json({ error: 'Enter a valid Roblox group ID.' });
     const key = 'pluto:roblox-group-connection:' + req.params.guildId;
     const record = await db.get(key, null);
     if (!record?.token) return res.status(409).json({ error: 'Connect a Roblox account before selecting a group.' });
