@@ -276,16 +276,6 @@ app.get('/roblox/callback', async (req, res) => {
     const robloxId = String(profile.sub);
     const discordKey = 'pluto:roblox-link:discord:' + state.userId;
     const robloxKey = 'pluto:roblox-link:roblox:' + robloxId;
-    const [existingDiscordLink, existingRobloxLink] = await Promise.all([
-      db.get(discordKey, null),
-      db.get(robloxKey, null),
-    ]);
-    if (existingRobloxLink && String(existingRobloxLink.discordId) !== state.userId) {
-      return res.status(409).send(verificationPage('Roblox account already linked', 'This Roblox account is already connected to another Discord account. Each Roblox account can only be linked once.'));
-    }
-    if (existingDiscordLink && String(existingDiscordLink.robloxId) !== robloxId) {
-      return res.status(409).send(verificationPage('Discord account already linked', 'Your Discord account is already linked to a different Roblox account. Contact server staff if you need help changing it.'));
-    }
 
     const cfg = await db.get('guild:' + state.guildId + ':config', {});
     const verification = cfg?.verification;
@@ -312,20 +302,48 @@ app.get('/roblox/callback', async (req, res) => {
       throw new Error('Pluto cannot assign the configured Verified role. Check its Manage Roles permission and role hierarchy.');
     }
 
-    const linkedAt = existingDiscordLink?.linkedAt || new Date().toISOString();
-    const link = {
-      discordId: state.userId,
-      robloxId,
-      username: profile.preferred_username || profile.nickname || profile.name || 'Unknown',
-      displayName: profile.name || profile.nickname || profile.preferred_username || 'Unknown',
-      profileUrl: profile.profile || ('https://www.roblox.com/users/' + robloxId + '/profile'),
-      picture: profile.picture || null,
-      accountCreatedAt: Number.isFinite(Number(profile.created_at)) ? Number(profile.created_at) : null,
-      linkedAt,
-      updatedAt: new Date().toISOString(),
-    };
-    await db.set(discordKey, link);
-    await db.set(robloxKey, link);
+    // Serialize link checks and writes so two simultaneous callbacks cannot claim one Roblox ID.
+    const lockClient = await db.db.pool.connect();
+    let link;
+    let existingDiscordLink;
+    try {
+      await lockClient.query('BEGIN');
+      const lockKeys = ['discord:' + state.userId, 'roblox:' + robloxId].sort();
+      for (const lockKey of lockKeys) {
+        await lockClient.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', ['pluto-roblox-link:' + lockKey]);
+      }
+      [existingDiscordLink,] = await Promise.all([db.get(discordKey, null)]);
+      const existingRobloxLink = await db.get(robloxKey, null);
+      if (existingRobloxLink && String(existingRobloxLink.discordId) !== state.userId) {
+        await lockClient.query('ROLLBACK');
+        return res.status(409).send(verificationPage('Roblox account already linked', 'This Roblox account is already connected to another Discord account. Each Roblox account can only be linked once.'));
+      }
+      if (existingDiscordLink && String(existingDiscordLink.robloxId) !== robloxId) {
+        await lockClient.query('ROLLBACK');
+        return res.status(409).send(verificationPage('Discord account already linked', 'Your Discord account is already linked to a different Roblox account. Contact server staff if you need help changing it.'));
+      }
+
+      const linkedAt = existingDiscordLink?.linkedAt || new Date().toISOString();
+      link = {
+        discordId: state.userId,
+        robloxId,
+        username: profile.preferred_username || profile.nickname || profile.name || 'Unknown',
+        displayName: profile.name || profile.nickname || profile.preferred_username || 'Unknown',
+        profileUrl: profile.profile || ('https://www.roblox.com/users/' + robloxId + '/profile'),
+        picture: profile.picture || null,
+        accountCreatedAt: Number.isFinite(Number(profile.created_at)) ? Number(profile.created_at) : null,
+        linkedAt,
+        updatedAt: new Date().toISOString(),
+      };
+      const writes = await Promise.all([db.set(discordKey, link), db.set(robloxKey, link)]);
+      if (writes.some(result => result !== true)) throw new Error('Could not persist the Roblox account link.');
+      await lockClient.query('COMMIT');
+    } catch (error) {
+      await lockClient.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      lockClient.release();
+    }
 
     const alreadyHadRole = (member.roles || []).includes(role.id);
     if (!alreadyHadRole) {
