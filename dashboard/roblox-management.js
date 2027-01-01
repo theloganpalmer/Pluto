@@ -106,7 +106,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
         await discord('/channels/' + dm.id + '/messages', {
           method: 'POST',
           headers: { Authorization: 'Bot ' + botToken, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ embeds: [{ title: 'Roblox Management Update', description: description + '\\n\\n**Actioned by:** ' + actorName + (actor?.id ? ' (<@' + actor.id + '>)' : ''), color: 0xA78BFA, footer: { text: 'Pluto · Roblox Management' }, timestamp: entry.at }], allowed_mentions: { parse: [], users: actor?.id ? [actor.id] : [] } })
+          body: JSON.stringify({ embeds: [{ title: 'Roblox Management Update', description: '**' + description + '**  |  **Reviewed by:** ' + actorName + (actor?.id ? ' (<@' + actor.id + '>)' : ''), color: 0xA78BFA, footer: { text: 'Pluto · Roblox Management' }, timestamp: entry.at }], allowed_mentions: { parse: [], users: actor?.id ? [actor.id] : [] } })
         });
       } catch (error) { console.warn('[Roblox Management] DM delivery failed for ' + recipientId + ':', error.message); }
     }
@@ -234,7 +234,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     notice.reviewedAt = new Date().toISOString();
     notice.reviewerId = session.user.id;
     notice.reviewNote = safeText(req.body?.note, 300);
-    await audit(guildId, state, 'inactivity_' + status, status + ' inactivity notice for ' + notice.username + (notice.reviewNote ? '. Staff note: ' + notice.reviewNote : '.'), session.user, notice.robloxUserId || notice.userId);
+    await audit(guildId, state, 'inactivity_' + status, 'Inactivity request ' + (status === 'approved' ? 'approved' : 'rejected') + ' for ' + notice.username + (notice.reviewNote ? '. Staff note: ' + notice.reviewNote : '.'), session.user, notice.robloxUserId || notice.userId);
     json(res, 200, { ok: true, notice });
   });
 
