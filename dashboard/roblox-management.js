@@ -244,6 +244,26 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     json(res, 200, { ok: true, activity: current });
   });
 
+  route('post', '/activity/inactivity', async (req, res, guildId, session) => {
+    const username = safeText(req.body?.username, 40).replace(/^@/, '');
+    const startDate = String(req.body?.startDate || '');
+    const endDate = String(req.body?.endDate || '');
+    const reason = safeText(req.body?.reason, 500);
+    const validDate = value => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z')) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
+    if (!username || !validDate(startDate) || !validDate(endDate) || endDate < startDate || !reason) return json(res, 400, { error: 'Provide a Roblox username, valid date range and reason.' });
+    if (Date.parse(startDate + 'T00:00:00Z') < Date.parse(new Date().toISOString().slice(0, 10) + 'T00:00:00Z')) return json(res, 400, { error: 'The start date cannot be in the past.' });
+    const lookup = await fetch('https://users.roblox.com/v1/usernames/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usernames: [username], excludeBannedUsers: true }) });
+    const result = await lookup.json().catch(() => ({}));
+    const userId = String(result.data?.[0]?.id || '');
+    if (!validId(userId)) return json(res, 404, { error: 'Roblox could not find that username.' });
+    const state = await stateFor(guildId);
+    const notice = { id: crypto.randomUUID(), userId, robloxUserId: userId, username: safeText(result.data[0].name || username, 40), reason, startDate, endDate, until: new Date(endDate + 'T23:59:59Z').toISOString(), status: 'pending', submittedAt: new Date().toISOString(), submittedBy: session.user.id, reviewedAt: null, reviewerId: null };
+    state.inactivityNotices.unshift(notice);
+    state.inactivityNotices = state.inactivityNotices.slice(0, 200);
+    await audit(guildId, state, 'inactivity_submitted', 'Inactivity request submitted for ' + notice.username + ' from ' + startDate + ' to ' + endDate + '. Reason: ' + reason, session.user, userId);
+    json(res, 201, { ok: true, notice });
+  });
+
   route('post', '/activity/inactivity/:noticeId/review', async (req, res, guildId, session) => {
     const status = String(req.body?.status || '');
     if (!['approved', 'rejected'].includes(status)) return json(res, 400, { error: 'Choose approved or rejected.' });
