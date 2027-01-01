@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { readdir } from 'node:fs/promises';
 import { db } from '../src/utils/database/wrapper.js';
 import { WarningService } from '../src/services/moderation/warningService.js';
+import { registerRobloxManagementRoutes } from './roblox-management.js';
 
 const app = express();
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -1295,6 +1296,8 @@ app.post('/api/support/tickets/:id/close', requireSession, async (req, res) => {
     res.json({ ok: true });
   } catch (error) { console.error('Website support close failed:', error.message); res.status(502).json({ error: 'Could not close this ticket yet.' }); }
 });
+
+registerRobloxManagementRoutes(app, { db, requireSession, authorizeGuild, verifySecret: VERIFY_SECRET, discord, botToken: BOT_TOKEN });
 
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 app.get(/.*/, (_req, res) => res.sendFile(path.join(root, 'public', 'index.html')));
