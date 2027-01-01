@@ -137,3 +137,70 @@ td{color:#4e5868;border-color:#edf0f4}
 .chatlog{border-color:#e7eaf0;border-radius:9px}
 .chatlog:hover{border-color:#d4cbe2;box-shadow:0 3px 12px rgba(29,32,45,.05)}
 @media(max-width:760px){main{padding:25px 16px 55px}.top{padding:0 16px}.stats{gap:8px}}
+
+
+/* Pluto Studio owner console: same white and lavender design language. */
+:root{--ink:#242039;--muted:#77718d;--line:#e9e4f2;--paper:#fff;--canvas:#faf9fc;--lav:#f3effb;--violet:#8060bd;--plum:#fff;font-family:Inter,"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{background:#faf9fc;color:#29233a}
+.top{height:76px;background:#fff;padding:0 max(28px,calc((100% - 1440px)/2));border-bottom:1px solid #ebe6f2;box-shadow:none}
+.brand{color:#29233a;font-size:22px;letter-spacing:-1px}
+.brand img{border:1px solid #eee8f5;border-radius:11px;background:#f6f2fc}
+.brand span{color:#8d6bc2}
+.owner{color:#92899f;font-size:9px;letter-spacing:1.2px}
+.owner b{color:#7859ad}
+main{max-width:1440px;padding:42px 34px 76px}
+.eyebrow{color:#9b91ad}
+h1{color:#29233a;font-size:29px;font-weight:750;letter-spacing:-1.1px}
+h2{color:#352847;font-size:17px;font-weight:720}
+h3{color:#392e4d;font-size:14px}
+.sub,.muted,.section-head p{color:#898198}
+button{border-color:#e6e0ed;border-radius:8px;color:#6f549b;background:#fff}
+button:hover{border-color:#d0c0e5;background:#faf8fe;box-shadow:0 6px 17px rgba(74,52,105,.07)}
+#refresh{border-color:#7959b4;background:#7959b4;color:#fff}
+#refresh:hover{border-color:#69489f;background:#69489f}
+.stats{gap:16px;margin:30px 0 34px}
+.stats article,.detail-grid article,.server,.panel,.empty{border:1px solid #eae5f0;border-radius:11px;background:#fff;box-shadow:0 2px 8px rgba(53,38,77,.025)}
+.stats article{padding:22px 23px}
+.stats article:hover,.detail-grid article:hover{border-color:#d6c8e9;box-shadow:0 9px 22px rgba(74,52,105,.065)}
+.stats small,.detail-grid small,.meta{color:#948ba2}
+.stats strong{color:#34294a;font-size:29px;font-weight:750}
+nav{gap:7px;border-color:#eae5f0;padding-bottom:13px;margin-bottom:26px}
+nav button{border-radius:7px;color:#81788f;padding:10px 15px}
+nav button:hover{background:#f6f2fb;border-color:#eee7f5;box-shadow:none}
+nav button.selected{background:#f0eafa;border-color:#e6dcf3;color:#68499c}
+.section-head{margin:8px 0 18px}
+.server-grid{gap:15px}
+.server{padding:21px;transition:transform .18s,border-color .18s,box-shadow .18s}
+.server:hover{transform:translateY(-3px);border-color:#d5c5e9;box-shadow:0 10px 24px rgba(74,52,105,.075)}
+.guild-icon{border-radius:10px;background:#f1ebfa;color:#7959b4}
+.server-name b{color:#392e4d}
+.server-name small{color:#92899e}
+.status{background:#f1ebfa;color:#7655aa;border-radius:5px}
+.meta{color:#92899e}
+.meta b{color:#51465f}
+.open{color:#6f50a3;border-radius:7px}
+.empty{color:#898198}
+input{border-color:#e6e0ed;border-radius:8px}
+input:focus{border-color:#bba6dc;box-shadow:0 0 0 3px #8968c41a}
+.detail-grid{gap:12px}
+.detail-grid article{padding:19px}
+.detail-grid b{color:#4a3e5a}
+.panel{margin:14px 0;padding:22px}
+.panel p{color:#817990}
+.invite-row code{border-color:#e9e3f0;background:#faf8fd;color:#7655aa}
+.danger-note{color:#a15e70}
+.remove{border-color:#ecd9de;color:#a15e70}
+.blacklist-btn{border-color:#efdde1;background:#faf0f2;color:#a15e70}
+table{font-size:11px}
+th{color:#948ba2;border-color:#eeeaf3}
+td{color:#554d63;border-color:#f0edf4}
+#toast{border-color:#e7def2;color:#5d4b77}
+.member-stats span{border-color:#eee8f4;background:#fcfbfe}
+.member-stats b{color:#49375f}
+.member-filters button{background:#f6f3fa;color:#81788f}
+.member-filters button.selected{border-color:#ded2ef;background:#f0eafa;color:#68499c}
+.member-link{color:#68499c}
+.member-pill.good{background:#edf7f1;color:#4e8a68}
+.channel-link,.chatlog-meta a,.chatlog-attachments a{color:#7252a7}
+.chatlog{border-color:#eee8f4}
+@media(max-width:760px){main{padding:28px 17px 56px}.top{padding:0 17px}}
