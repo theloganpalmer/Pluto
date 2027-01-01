@@ -1,35 +1,71 @@
-import { SlashCommandBuilder, MessageFlags } from 'discord.js';
+import { SlashCommandBuilder, MessageFlags, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { infoEmbed, successEmbed } from '../../utils/embeds.js';
-import { replyUserError, ErrorTypes } from '../../utils/errorHandler.js';
 import { verifyUser } from '../../services/verificationService.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
+import { getGuildConfig } from '../../services/config/guildConfig.js';
+import { createRobloxAuthorizationUrl, getRobloxLinkByDiscordId } from '../../services/robloxOAuthService.js';
 
 export default {
-    data: new SlashCommandBuilder()
-        .setName('verify')
-        .setDescription('Verify yourself and gain access to the server'),
-
-    async execute(interaction, config, client) {
-        const guild = interaction.guild;
-
-        const result = await verifyUser(client, guild.id, interaction.user.id, {
-            source: 'command_self',
-            moderatorId: null
-        });
-
-        if (result.status === 'already_verified') {
-            return await InteractionHelper.safeReply(interaction, {
-                embeds: [infoEmbed('Already Verified', "You are already verified.")],
-                flags: MessageFlags.Ephemeral
-            });
-        }
-
-        await InteractionHelper.safeReply(interaction, {
-            embeds: [successEmbed(
-                "Verification Complete",
-                `You have been verified and given the **${result.roleName}** role! Welcome to the server! 🎉`
-            )],
-            flags: MessageFlags.Ephemeral
-        });
+  data: new SlashCommandBuilder()
+    .setName('verify')
+    .setDescription('Verify yourself and link your Roblox account when required'),
+  category: 'Verification',
+  async execute(interaction, _config, client) {
+    if (!interaction.guildId) {
+      return InteractionHelper.safeReply(interaction, {
+        content: 'Use this command inside the server you want to verify in.',
+        flags: MessageFlags.Ephemeral,
+      });
     }
+
+    const guildConfig = await getGuildConfig(client, interaction.guildId);
+    const verification = guildConfig?.verification;
+    if (!verification?.enabled) {
+      return InteractionHelper.safeReply(interaction, {
+        embeds: [infoEmbed('Verification Unavailable', 'This server has not enabled Pluto verification.')],
+        flags: MessageFlags.Ephemeral,
+      });
+    }
+
+    const mode = verification.mode || 'general';
+    const requiresRoblox = mode === 'roblox' || mode === 'both';
+    if (requiresRoblox) {
+      const linked = await getRobloxLinkByDiscordId(interaction.user.id);
+      if (!linked) {
+        try {
+          const url = await createRobloxAuthorizationUrl(interaction.guildId, interaction.user.id);
+          return InteractionHelper.safeReply(interaction, {
+            embeds: [{
+              color: 0xA78BFA,
+              title: 'Verify with Roblox',
+              description: 'Continue to Roblox to confirm ownership of your account. Pluto receives your Roblox identity and public profile information only. Your Roblox password is never shared with Pluto.',
+              footer: { text: 'Pluto ✦ Secure Roblox Verification' },
+            }],
+            components: [new ActionRowBuilder().addComponents(
+              new ButtonBuilder().setLabel('Continue with Roblox').setStyle(ButtonStyle.Link).setURL(url),
+            )],
+            flags: MessageFlags.Ephemeral,
+          });
+        } catch (error) {
+          return InteractionHelper.safeReply(interaction, {
+            embeds: [infoEmbed('Roblox Verification Unavailable', error.message || 'Please contact a server administrator.')],
+            flags: MessageFlags.Ephemeral,
+          });
+        }
+      }
+    }
+
+    const result = await verifyUser(client, interaction.guildId, interaction.user.id, {
+      source: requiresRoblox ? 'roblox_oauth' : 'command_self',
+      moderatorId: null,
+    });
+    return InteractionHelper.safeReply(interaction, {
+      embeds: [result.status === 'already_verified'
+        ? infoEmbed('Already Verified', requiresRoblox ? 'Your Roblox account is linked and you already have access.' : 'You are already verified.')
+        : successEmbed('Verification Complete', requiresRoblox
+          ? 'Your Roblox account is linked and your verified role has been assigned.'
+          : `You have been verified and given the **${result.roleName}** role. Welcome to the server!`)],
+      flags: MessageFlags.Ephemeral,
+    });
+  },
 };
