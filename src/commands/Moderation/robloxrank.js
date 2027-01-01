@@ -60,7 +60,8 @@ export default {
     if (!record?.groupId || !record.token) return interaction.reply({ content: 'Connect a Roblox account and group in the Pluto Dashboard first.', flags: MessageFlags.Ephemeral });
     const role = (record.roles || []).find(item => String(item.id) === String(roleId));
     if (!role) return interaction.reply({ content: 'That Roblox role ID is not in the connected group role list. Refresh group roles in the dashboard.', flags: MessageFlags.Ephemeral });
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    if (interaction._isPrefixCommand) await interaction.reply({ content: 'Updating the Roblox group rank…' });
+    else await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     try {
       let userId = username;
       if (!validId(userId)) {
