@@ -22,6 +22,8 @@ const ENABLED_EVENT_FILES = new Set([
     'guildMemberUpdate.js',
     'messageDelete.js',
     'messageUpdate.js',
+    'messageReactionAdd.js',
+    'messageReactionRemove.js',
     'roleCreate.js',
     'roleDelete.js',
 ]);
