@@ -443,7 +443,7 @@ Players.PlayerAdded:Connect(function(player)
 end)
 
 local function sendHeartbeat()
-    local ids = {
+    local ids = {}
     for _, player in ipairs(Players:GetPlayers()) do
         local ok, rank = pcall(function() return player:GetRankInGroupAsync(GROUP_ID) end)
         if ok and rank >= MINIMUM_RANK then
