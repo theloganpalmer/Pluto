@@ -98,6 +98,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     if (body.applications && typeof body.applications === 'object') {
       const form = body.applications;
       if (typeof form.enabled === 'boolean') state.applications.enabled = form.enabled;
+      if (state.applications.enabled && !state.applications.publicToken) state.applications.publicToken = crypto.randomBytes(24).toString('base64url');
       if (typeof form.title === 'string') state.applications.title = safeText(form.title, 100);
       if (typeof form.description === 'string') state.applications.description = safeText(form.description, 1000);
       if (Array.isArray(form.questions) && form.questions.length <= 15 && form.questions.every(q => typeof q === 'string' && safeText(q, 180))) state.applications.questions = form.questions.map(q => safeText(q, 180));
@@ -245,6 +246,31 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     json(res, 200, { ok: true, synced, skipped });
   });
 
+
+  app.get('/api/roblox/apply/:guildId/:token', async (req, res) => {
+    const guildId = String(req.params.guildId || '');
+    if (!validId(guildId)) return json(res, 400, { error: 'Invalid application link.' });
+    const state = await stateFor(guildId);
+    if (!state.applications.enabled || !state.applications.publicToken || !crypto.timingSafeEqual(Buffer.from(String(req.params.token)), Buffer.from(String(state.applications.publicToken)))) return json(res, 404, { error: 'This application form is unavailable.' });
+    json(res, 200, { title: state.applications.title, description: state.applications.description, questions: state.applications.questions || [] });
+  });
+  app.post('/api/roblox/apply/:guildId/:token', async (req, res) => {
+    try {
+      const guildId = String(req.params.guildId || '');
+      if (!validId(guildId)) return json(res, 400, { error: 'Invalid application link.' });
+      const state = await stateFor(guildId);
+      const supplied = Buffer.from(String(req.params.token)), expected = Buffer.from(String(state.applications.publicToken || ''));
+      if (!state.applications.enabled || !expected.length || supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) return json(res, 404, { error: 'This application form is unavailable.' });
+      const username = safeText(req.body?.username, 40);
+      const answers = Array.isArray(req.body?.answers) ? req.body.answers.slice(0, 15).map(a => safeText(a, 1500)) : [];
+      if (!username || answers.length !== (state.applications.questions || []).length || answers.some(a => !a)) return json(res, 400, { error: 'Complete your username and every application question.' });
+      const rows = await db.get('pluto:roblox-applications:' + guildId, []);
+      rows.push({ id: crypto.randomUUID(), username, robloxUserId: validId(req.body?.robloxUserId) ? String(req.body.robloxUserId) : null, answers, status: 'pending', submittedAt: new Date().toISOString(), reviewedAt: null, reviewerId: null, reviewerNote: '' });
+      await db.set('pluto:roblox-applications:' + guildId, rows.slice(-1000));
+      json(res, 201, { ok: true, message: 'Your application has been submitted.' });
+    } catch (error) { console.error('[Roblox public application]', error.message); json(res, 500, { error: 'Could not submit your application.' }); }
+  });
+
   app.post('/api/roblox/activity/:guildId/heartbeat', async (req, res) => {
     try {
       const guildId = String(req.params.guildId || '');
@@ -259,7 +285,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       for (const userId of playerIds) {
         const key = 'pluto:roblox-activity:' + guildId + ':' + userId;
         const old = await db.get(key, { userId, totalMinutes: 0, weeklyMinutes: 0, firstSeenAt: now });
-        const updated = { ...old, userId, totalMinutes: (old.totalMinutes || 0) + minutes, weeklyMinutes: (old.weeklyMinutes || 0) + minutes, lastSeenAt: now };
+        const date = new Date(); const monday = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - ((date.getUTCDay() + 6) % 7))); const weekKey = monday.toISOString().slice(0, 10); const weeklyMinutes = old.weekKey === weekKey ? (old.weeklyMinutes || 0) : 0; const updated = { ...old, userId, totalMinutes: (old.totalMinutes || 0) + minutes, weeklyMinutes: weeklyMinutes + minutes, weekKey, lastSeenAt: now };
         await db.set(key, updated);
       }
       json(res, 200, { ok: true, recorded: playerIds.length });
