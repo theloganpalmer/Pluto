@@ -81,13 +81,14 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     state.audit = state.audit.slice(0, 200);
     await save(guildId, state);
   }
-  async function syncDiscordRolesForRobloxUser(guildId, robloxUserId, currentRoleId) {
+  async function syncDiscordRolesForRobloxUser(guildId, robloxUserId, currentRoleIds) {
     const state = await stateFor(guildId);
     const link = await db.get('pluto:roblox-link:roblox:' + robloxUserId, null);
     if (!link?.discordId || !state.roleBinds.length) return { synced: 0 };
+    const assignedRoleIds = new Set((Array.isArray(currentRoleIds) ? currentRoleIds : [currentRoleIds]).filter(Boolean).map(value => String(value).split('/').filter(Boolean).at(-1)));
     let synced = 0;
     for (const bind of state.roleBinds) {
-      const method = String(bind.robloxRoleId) === String(currentRoleId) ? 'PUT' : 'DELETE';
+      const method = assignedRoleIds.has(String(bind.robloxRoleId)) ? 'PUT' : 'DELETE';
       await discord('/guilds/' + guildId + '/members/' + link.discordId + '/roles/' + bind.discordRoleId, { method, headers: { Authorization: 'Bot ' + botToken } });
       synced++;
     }
@@ -139,7 +140,13 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       const minimumRank = Number(form.minimumRank);
       if (Number.isInteger(minimumRank) && minimumRank >= 0 && minimumRank <= 255) state.applications.minimumRank = minimumRank;
       if (Array.isArray(form.questions) && form.questions.length <= 15 && form.questions.every(q => typeof q === 'string' && safeText(q, 180))) state.applications.questions = form.questions.map(q => safeText(q, 180));
-      if (form.autoRankRoleId === null || (typeof form.autoRankRoleId === 'string' && stateRoleExists(state, form.autoRankRoleId))) state.applications.autoRankRoleId = form.autoRankRoleId;
+      if (form.autoRankRoleId === null || form.autoRankRoleId === '') {
+        state.applications.autoRankRoleId = null;
+      } else if (typeof form.autoRankRoleId === 'string' && validId(form.autoRankRoleId)) {
+        const connection = await connectionFor(guildId);
+        if (!(connection?.roles || []).some(role => String(role.id) === String(form.autoRankRoleId))) return json(res, 400, { error: 'Choose an automatic ranking role from the connected Roblox group.' });
+        state.applications.autoRankRoleId = form.autoRankRoleId;
+      }
     }
     await audit(guildId, state, 'settings_updated', 'Updated Roblox Management settings.', session.user);
     json(res, 200, { ok: true, settings: { activity: state.activity, applications: state.applications } });
@@ -209,7 +216,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     }
     const { membershipId } = await membershipFor(guildId, record.groupId, targetId);
     const result = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(membershipId) + ':assignRole', { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + roleId }) });
-    await syncDiscordRolesForRobloxUser(guildId, targetId, roleId).catch(error => console.warn('[Roblox role bind sync]', error.message));
+    await syncDiscordRolesForRobloxUser(guildId, targetId, result.roles?.length ? result.roles : [roleId]).catch(error => console.warn('[Roblox role bind sync]', error.message));
     const staff = state.staff[targetId] || { warnings: [], notes: [], rankHistory: [] };
     staff.rankHistory = staff.rankHistory || [];
     staff.rankHistory.unshift({ roleId: String(role.id), roleName: role.name, changedAt: new Date().toISOString(), changedBy: session.user.id });
@@ -257,8 +264,8 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       }
       if (role && validId(targetId)) {
         const { membershipId } = await membershipFor(guildId, record.groupId, targetId);
-        await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(membershipId) + ':assignRole', { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id }) });
-        await syncDiscordRolesForRobloxUser(guildId, targetId, role.id).catch(error => console.warn('[Roblox application role bind sync]', error.message));
+        const assignment = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(membershipId) + ':assignRole', { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id }) });
+        await syncDiscordRolesForRobloxUser(guildId, targetId, assignment.roles?.length ? assignment.roles : [role.id]).catch(error => console.warn('[Roblox application role bind sync]', error.message));
         const profile = state.staff[targetId] || { warnings: [], notes: [], rankHistory: [] };
         profile.rankHistory = profile.rankHistory || [];
         profile.rankHistory.unshift({ roleId: String(role.id), roleName: role.name, changedAt: new Date().toISOString(), changedBy: session.user.id, source: 'application' });
@@ -310,7 +317,8 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
 
   route('put', '/role-binds', async (req, res, guildId, session) => {
     const rows = Array.isArray(req.body?.binds) ? req.body.binds.slice(0, 100) : null;
-    if (!rows || rows.some(row => !validId(row.discordRoleId) || !safeText(row.robloxRoleId, 100))) return json(res, 400, { error: 'Each role bind needs a Discord role and Roblox role.' });
+    if (!rows || rows.some(row => !validId(row.discordRoleId) || !validId(row.robloxRoleId))) return json(res, 400, { error: 'Each role bind needs a valid Discord role and Roblox role.' });
+    if (new Set(rows.map(row => String(row.discordRoleId))).size !== rows.length || new Set(rows.map(row => String(row.robloxRoleId))).size !== rows.length) return json(res, 400, { error: 'Each Discord role and Roblox role can only appear once in the mapping list.' });
     const state = await stateFor(guildId);
     const { record } = await accessFor(guildId);
     const allowed = new Set((record.roles || []).map(role => String(role.id)));
