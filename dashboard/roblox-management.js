@@ -381,7 +381,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       const state = await stateFor(guildId);
       const supplied = String(req.headers['x-pluto-key'] || '');
       const hash = crypto.createHash('sha256').update(supplied).digest('hex');
-      if (!state.activity.enabled || !state.activity.integrationKeyHash || !crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(state.activity.integrationKeyHash))) return json(res, 401, { error: 'Invalid integration key.' });
+      if (!state.activity.enabled || !state.activity.integrationKeyHash || hash.length !== String(state.activity.integrationKeyHash).length || !crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(String(state.activity.integrationKeyHash)))) return json(res, 401, { error: 'Invalid integration key.' });
       const playerIds = Array.isArray(req.body?.players) ? [...new Set(req.body.players.map(String).filter(validId))].slice(0, 100) : [];
       const minutes = Math.max(0, Math.min(5, Number(req.body?.minutes) || 1));
       const now = new Date().toISOString();
@@ -430,7 +430,10 @@ local function submitInactivity(player, days, reason)
     end
 end
 
-Players.PlayerAdded:Connect(function(player)
+local hookedPlayers = {}
+local function hookPlayer(player)
+    if hookedPlayers[player.UserId] then return end
+    hookedPlayers[player.UserId] = true
     player.Chatted:Connect(function(message)
         local daysText, reason = string.match(message, "^/inactive%s+(%d+)%s+(.+)$")
         local days = tonumber(daysText)
@@ -440,7 +443,9 @@ Players.PlayerAdded:Connect(function(player)
             submitInactivity(player, days, reason)
         end
     end)
-end)
+end
+Players.PlayerAdded:Connect(hookPlayer)
+for _, player in ipairs(Players:GetPlayers()) do hookPlayer(player) end
 
 local function sendHeartbeat()
     local ids = {}
