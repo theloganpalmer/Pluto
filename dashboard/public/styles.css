@@ -512,3 +512,8 @@ body{background:var(--canvas);color:var(--ink)}
 @media(max-width:430px){
   .shell>.workspace-main{padding-right:13px!important;padding-left:13px!important}
 }
+
+.inactivity-date-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%}
+.inactivity-date-range label{display:grid;gap:7px;color:#62566f;font-size:12px;font-weight:700}
+.inactivity-date-range input{width:100%;box-sizing:border-box}
+@media(max-width:560px){.inactivity-date-range{grid-template-columns:1fr}}
