@@ -1,4 +1,5 @@
 import { SlashCommandBuilder, MessageFlags, EmbedBuilder } from 'discord.js';
+import { getRobloxLinkByDiscordId } from '../../services/robloxOAuthService.js';
 export default {
   data: new SlashCommandBuilder().setName('whois').setDescription('Show detailed information about a server member')
     .addUserOption(o => o.setName('user').setDescription('Member to inspect').setRequired(true)),
@@ -11,6 +12,7 @@ export default {
     const created = Math.floor(user.createdTimestamp / 1000);
     const joined = member?.joinedTimestamp ? Math.floor(member.joinedTimestamp / 1000) : null;
     const roles = member ? member.roles.cache.filter(r => r.id !== interaction.guild.id).sort((a,b)=>b.position-a.position).map(r=>r.toString()).slice(0,15) : [];
+    const roblox = await getRobloxLinkByDiscordId(user.id).catch(() => null);
     const embed = new EmbedBuilder().setColor(0xA78BFA).setTitle(`Whois · ${user.tag}`).setThumbnail(user.displayAvatarURL({ size: 512 }))
       .addFields(
         { name: 'User ID', value: user.id, inline: true },
@@ -20,6 +22,12 @@ export default {
         { name: 'Nickname', value: member?.nickname || 'None', inline: true },
         { name: 'Highest Role', value: member?.roles.highest?.toString() || 'None', inline: true },
         { name: 'Roles', value: roles.length ? roles.join(', ').slice(0,1000) : 'None', inline: false },
+        { name: 'Roblox Verification', value: roblox ? 'Verified and linked' : 'Not linked', inline: true },
+        { name: 'Roblox Username', value: roblox ? '[' + String(roblox.username || 'Unknown') + '](' + String(roblox.profileUrl || ('https://www.roblox.com/users/' + roblox.robloxId + '/profile')) + ')' : 'Not linked', inline: true },
+        { name: 'Roblox Display Name', value: roblox?.displayName || 'Not linked', inline: true },
+        { name: 'Roblox User ID', value: roblox?.robloxId || 'Not linked', inline: true },
+        { name: 'Roblox Account Created', value: roblox?.accountCreatedAt ? '<t:' + Math.floor(roblox.accountCreatedAt) + ':F>' : 'Unavailable', inline: true },
+        { name: 'Roblox Linked', value: roblox?.linkedAt ? '<t:' + Math.floor(new Date(roblox.linkedAt).getTime() / 1000) + ':R>' : 'Not linked', inline: true },
       ).setFooter({ text: 'Pluto ✦' }).setTimestamp();
     return interaction.editReply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   },
