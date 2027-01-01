@@ -57,9 +57,9 @@ async function membershipIdFor(groupId, userId, accessToken) {
 }
 
 export default {
-  data: new SlashCommandBuilder().setName('robloxrank').setDescription('Promote or demote a Roblox group member')
+  data: new SlashCommandBuilder().setName('robloxrank').setDescription('Assign a role to a Roblox group member')
     .addStringOption(o => o.setName('username').setDescription('Roblox username or user ID').setMaxLength(40).setRequired(true))
-    .addStringOption(o => o.setName('role_id').setDescription('Destination Roblox group role ID').setMaxLength(100).setRequired(true)),
+    .addStringOption(o => o.setName('role_id').setDescription('Roblox group role ID to assign').setMaxLength(100).setRequired(true)),
   category: 'Moderation',
   async execute(interaction, _config, client) {
     const guildId = interaction.guildId, username = interaction.options.getString('username', true).replace(/^@/, ''), roleId = interaction.options.getString('role_id', true);
