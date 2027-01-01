@@ -204,3 +204,61 @@ td{color:#554d63;border-color:#f0edf4}
 .channel-link,.chatlog-meta a,.chatlog-attachments a{color:#7252a7}
 .chatlog{border-color:#eee8f4}
 @media(max-width:760px){main{padding:28px 17px 56px}.top{padding:0 17px}}
+
+/* Owner console restructured as a dedicated operations workstation. */
+:root{--ink:#29233a;--muted:#827b91;--line:#e9e4f0;--canvas:#fbfaff;--violet:#8060bd;font-family:"DM Sans",Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{background:var(--canvas);color:var(--ink)}
+.owner-topbar{height:70px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(22px,4vw,62px);background:#fff;border-bottom:1px solid #eae5f0}
+.owner-topbar .brand{display:flex;align-items:center;gap:10px;margin:0;color:#29233a;text-decoration:none}
+.owner-topbar .brand img{width:35px;height:35px;border:1px solid #eee8f4;border-radius:10px;background:#f6f2fb}
+.owner-topbar .brand strong{font:800 22px Manrope,sans-serif;letter-spacing:-1px}
+.owner-topbar .brand strong span{color:#9878ca}
+.owner-topbar .brand small{margin-left:7px;padding-left:14px;border-left:1px solid #eae5f0;color:#a097aa;font-size:8px;font-weight:800;letter-spacing:1.3px}
+.owner-secure{display:flex;align-items:center;gap:10px;color:#938aa0;font-size:9px;font-weight:800;letter-spacing:1.1px}
+.owner-secure i{display:block}.owner-secure b{padding:6px 9px;border:1px solid #e8def2;border-radius:5px;background:#f5f0fb;color:#7959ad;font-size:8px;letter-spacing:1px}
+.owner-frame{display:grid;grid-template-columns:228px minmax(0,1fr);min-height:calc(100vh - 70px);max-width:1800px;margin:0 auto}
+.owner-rail{position:sticky;top:0;display:flex;flex-direction:column;height:calc(100vh - 70px);padding:32px 17px 20px 23px;background:#fff;border-right:1px solid #eae5f0}
+.rail-caption{padding:0 11px 13px;color:#a198ae;font-size:8px;font-weight:800;letter-spacing:1.5px}
+.owner-rail nav{display:grid;gap:5px}
+.owner-rail nav button{display:flex;align-items:center;gap:12px;width:100%;padding:12px 11px;border:1px solid transparent;border-radius:8px;background:transparent;color:#777087;text-align:left;font-size:11px;font-weight:650;transition:background .18s,border-color .18s,color .18s}
+.owner-rail nav button span{color:#b0a7bb;font-size:9px;font-weight:800;letter-spacing:.5px}
+.owner-rail nav button:hover{transform:none;background:#faf8fd;color:#68499c;box-shadow:none}
+.owner-rail nav button.selected{border-color:#e9e1f2;background:#f4effa;color:#68499c}
+.owner-rail nav button.selected span{color:#8a6abb}
+.rail-foot{display:flex;align-items:center;gap:11px;margin-top:auto;padding:15px 10px;border-top:1px solid #f0edf4}
+.rail-foot .secure-dot{flex:0 0 7px}
+.rail-foot b,.rail-foot small{display:block}.rail-foot b{color:#51465f;font-size:10px}.rail-foot small{margin-top:4px;color:#a198aa;font-size:9px}
+.owner-main{min-width:0;max-width:1450px;width:100%;padding:0 clamp(24px,4vw,58px) 60px}
+.owner-heading{display:flex;align-items:center;justify-content:space-between;gap:22px;min-height:155px;border-bottom:1px solid #ebe6f0}
+.owner-heading .eyebrow{margin:0 0 9px;color:#a096ae;font-size:9px;letter-spacing:1.5px}
+.owner-heading h1{margin:0;color:#29233a;font:750 31px Manrope,sans-serif;letter-spacing:-1.3px}
+.owner-heading .sub{margin:7px 0 0;color:#8d859a;font-size:11px}
+#refresh{min-height:37px;border:1px solid #e6deef;border-radius:8px;background:#fff;color:#70539e;font-size:10px}
+#refresh:hover{border-color:#cbb9e2;background:#faf7fe}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:25px 0 29px}
+.stats article{position:relative;min-height:112px;padding:19px 21px;border:1px solid #eae5f0;border-radius:9px;background:#fff;box-shadow:0 2px 8px rgba(53,38,77,.025)}
+.stats article:before{position:absolute;inset:0 auto 0 0;width:3px;border-radius:9px 0 0 9px;background:#b39bd6;content:""}
+.stats small{color:#9a91a6;font-size:8px;letter-spacing:1.2px}
+.stats strong{margin-top:10px;color:#362c49;font:750 29px Manrope,sans-serif}
+.owner-main #content{min-height:340px}
+.owner-main .section-head{margin:0 0 17px}
+.owner-main .section-head h2{color:#362c49;font-size:17px}
+.owner-main .section-head p{color:#8b8298}
+.owner-main .server-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.owner-main .server,.owner-main .panel,.owner-main .empty,.owner-main .detail-grid article{border:1px solid #eae5f0;border-radius:9px;background:#fff;box-shadow:0 2px 8px rgba(53,38,77,.025)}
+.owner-main .server{padding:19px;transition:transform .2s,border-color .2s,box-shadow .2s}
+.owner-main .server:hover{transform:translateY(-3px);border-color:#d5c5e9;box-shadow:0 10px 24px rgba(74,52,105,.07)}
+.owner-main .server .open{border:1px solid #eee8f4;border-radius:7px;padding:10px 12px;background:#fff;color:#7254a7}
+.owner-main .server .open:hover{border-color:#cbb9e2;background:#faf8fd}
+.owner-main .guild-icon{border-radius:9px;background:#f2edfa;color:#7959b4}
+.owner-main .status{border-radius:5px;background:#f2edfa;color:#7959b4}
+.owner-main .panel{padding:20px;margin:13px 0}
+.owner-main .detail-grid article{padding:17px}
+.owner-main .table-wrap{border:1px solid #eeeaf3;border-radius:8px}
+.owner-main table{min-width:620px}
+.owner-main th{background:#faf9fc}
+.owner-main .member-directory{padding:20px}
+.owner-main .member-chat-panel{border-top:1px solid #eee8f4}
+@media(max-width:900px){.owner-frame{grid-template-columns:180px minmax(0,1fr)}.owner-rail{padding-left:12px;padding-right:10px}.owner-main{padding:0 20px 45px}.owner-main .server-grid{grid-template-columns:1fr}}
+@media(max-width:650px){.owner-frame{display:block}.owner-rail{position:static;width:100%;height:auto;padding:12px 15px;border-right:0;border-bottom:1px solid #eae5f0}.rail-caption,.rail-foot{display:none}.owner-rail nav{display:flex;overflow-x:auto}.owner-rail nav button{width:auto;flex:0 0 auto;white-space:nowrap}.owner-heading{align-items:flex-start;flex-direction:column;justify-content:center;gap:15px;padding:25px 0;min-height:0}.owner-main{padding:0 16px 45px}.stats{gap:8px}.stats article{min-height:90px;padding:13px}.stats strong{font-size:23px}.owner-topbar{padding:0 16px}.owner-topbar .brand small{display:none}.owner-secure{font-size:8px}}
+@media(max-width:420px){.stats{grid-template-columns:1fr}.stats article{min-height:72px}.stats strong{margin-top:4px}}
