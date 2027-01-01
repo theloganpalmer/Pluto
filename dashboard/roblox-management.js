@@ -1,0 +1,310 @@
+import crypto from 'node:crypto';
+
+const json = (res, status, body) => res.status(status).json(body);
+const validId = value => /^\d{1,20}$/.test(String(value || '')) && BigInt(value) > 0n;
+const safeText = (value, max = 500) => String(value ?? '').trim().slice(0, max);
+
+export function registerRobloxManagementRoutes(app, { db, requireSession, authorizeGuild, verifySecret, discord, botToken }) {
+  const prefix = '/api/guilds/:guildId/roblox';
+  const encryptionKey = crypto.scryptSync(verifySecret, 'pluto-roblox-group-oauth-v1', 32);
+  const encrypt = value => {
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', encryptionKey, iv);
+    const data = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
+    return { version: 1, iv: iv.toString('base64url'), tag: cipher.getAuthTag().toString('base64url'), data: data.toString('base64url') };
+  };
+  const decrypt = stored => {
+    const decipher = crypto.createDecipheriv('aes-256-gcm', encryptionKey, Buffer.from(stored.iv, 'base64url'));
+    decipher.setAuthTag(Buffer.from(stored.tag, 'base64url'));
+    return JSON.parse(Buffer.concat([decipher.update(Buffer.from(stored.data, 'base64url')), decipher.final()]).toString('utf8'));
+  };
+  const connectionFor = guildId => db.get('pluto:roblox-group-connection:' + guildId, null);
+  async function accessFor(guildId) {
+    const record = await connectionFor(guildId);
+    if (!record?.groupId || !record?.token) throw new Error('Connect a Roblox account and group first.');
+    const token = decrypt(record.token);
+    if (token.expiresAt < Date.now() + 60000) {
+      if (!token.refreshToken) throw new Error('Roblox authorization expired. Reconnect your Roblox account.');
+      const form = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: token.refreshToken, client_id: process.env.ROBLOX_CLIENT_ID, client_secret: process.env.ROBLOX_CLIENT_SECRET });
+      const response = await fetch('https://apis.roblox.com/oauth/v1/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: form });
+      const refreshed = await response.json().catch(() => ({}));
+      if (!response.ok || !refreshed.access_token) throw new Error('Roblox authorization expired. Reconnect your Roblox account.');
+      token.accessToken = refreshed.access_token;
+      token.refreshToken = refreshed.refresh_token || token.refreshToken;
+      token.expiresAt = Date.now() + Number(refreshed.expires_in || 900) * 1000;
+      record.token = encrypt(token);
+      await db.set('pluto:roblox-group-connection:' + guildId, record);
+    }
+    return { record, token: token.accessToken };
+  }
+  async function roblox(guildId, endpoint, options = {}) {
+    const { token } = await accessFor(guildId);
+    const response = await fetch('https://apis.roblox.com' + endpoint, {
+      ...options,
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) }
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body?.message || body?.errors?.[0]?.message || ('Roblox API returned ' + response.status));
+    return body;
+  }
+  const dataKey = guildId => 'pluto:roblox-management:' + guildId;
+  const defaults = () => ({
+    activity: { enabled: false, quotaMinutes: 120, heartbeatSeconds: 60, integrationKeyHash: null },
+    applications: { enabled: false, title: 'Staff Application', description: '', questions: [], autoRankRoleId: null },
+    sessions: [],
+    staff: {},
+    roleBinds: [],
+    audit: []
+  });
+  async function stateFor(guildId) {
+    const saved = await db.get(dataKey(guildId), {});
+    return { ...defaults(), ...(saved || {}), activity: { ...defaults().activity, ...(saved?.activity || {}) }, applications: { ...defaults().applications, ...(saved?.applications || {}) }, staff: saved?.staff || {}, roleBinds: saved?.roleBinds || [], sessions: saved?.sessions || [], audit: saved?.audit || [] };
+  }
+  async function save(guildId, state) { await db.set(dataKey(guildId), state); }
+  async function audit(guildId, state, action, detail, actor) {
+    state.audit.unshift({ id: crypto.randomUUID(), action, detail: safeText(detail, 300), actor: actor?.id || null, at: new Date().toISOString() });
+    state.audit = state.audit.slice(0, 200);
+    await save(guildId, state);
+  }
+  const route = (method, path, handler) => app[method](prefix + path, requireSession, authorizeGuild, async (req, res) => {
+    try { await handler(req, res, req.params.guildId, req.session); }
+    catch (error) { console.error('[Roblox Management]', method.toUpperCase(), path, error.message); json(res, 400, { error: error.message || 'Roblox Management request failed.' }); }
+  });
+
+  route('get', '/manage', async (_req, res, guildId) => {
+    const [connection, state] = await Promise.all([connectionFor(guildId), stateFor(guildId)]);
+    if (!connection?.groupId) return json(res, 409, { error: 'Connect a Roblox group first.' });
+    const activityKeys = await db.list('pluto:roblox-activity:' + guildId + ':');
+    const activityRows = await Promise.all(activityKeys.map(async key => db.get(key, null)));
+    const applications = await db.get('pluto:roblox-applications:' + guildId, []);
+    json(res, 200, {
+      group: { id: connection.groupId, name: connection.groupName, roles: connection.roles || [] },
+      settings: { activity: { ...state.activity, integrationKeyHash: undefined }, applications: state.applications, roleBinds: state.roleBinds },
+      activity: activityRows.filter(Boolean).sort((a,b) => (b.totalMinutes || 0) - (a.totalMinutes || 0)).slice(0, 100),
+      applicationsList: (Array.isArray(applications) ? applications : []).slice(-100).reverse(),
+      sessions: state.sessions.slice(0, 50),
+      staff: state.staff,
+      audit: state.audit.slice(0, 30)
+    });
+  });
+
+  route('put', '/settings', async (req, res, guildId, session) => {
+    const state = await stateFor(guildId), body = req.body || {};
+    if (body.activity && typeof body.activity === 'object') {
+      const quota = Number(body.activity.quotaMinutes);
+      if (Number.isFinite(quota) && quota >= 0 && quota <= 10080) state.activity.quotaMinutes = Math.floor(quota);
+      if (typeof body.activity.enabled === 'boolean') state.activity.enabled = body.activity.enabled;
+    }
+    if (body.applications && typeof body.applications === 'object') {
+      const form = body.applications;
+      if (typeof form.enabled === 'boolean') state.applications.enabled = form.enabled;
+      if (typeof form.title === 'string') state.applications.title = safeText(form.title, 100);
+      if (typeof form.description === 'string') state.applications.description = safeText(form.description, 1000);
+      if (Array.isArray(form.questions) && form.questions.length <= 15 && form.questions.every(q => typeof q === 'string' && safeText(q, 180))) state.applications.questions = form.questions.map(q => safeText(q, 180));
+      if (form.autoRankRoleId === null || (typeof form.autoRankRoleId === 'string' && stateRoleExists(state, form.autoRankRoleId))) state.applications.autoRankRoleId = form.autoRankRoleId;
+    }
+    await audit(guildId, state, 'settings_updated', 'Updated Roblox Management settings.', session.user);
+    json(res, 200, { ok: true, settings: { activity: state.activity, applications: state.applications } });
+  });
+
+  route('post', '/activity/integration', async (_req, res, guildId, session) => {
+    const state = await stateFor(guildId);
+    const key = 'pluto_' + crypto.randomBytes(32).toString('base64url');
+    state.activity.integrationKeyHash = crypto.createHash('sha256').update(key).digest('hex');
+    state.activity.enabled = true;
+    await audit(guildId, state, 'activity_integration_created', 'Generated a new Roblox Studio integration key.', session.user);
+    json(res, 200, { key, script: buildStudioScript(guildId, key, process.env.DASHBOARD_URL || 'https://useplutobot.xyz') });
+  });
+
+  route('post', '/rank', async (req, res, guildId, session) => {
+    const username = safeText(req.body?.username, 40).replace(/^@/, '');
+    const userId = safeText(req.body?.userId, 20);
+    const roleId = safeText(req.body?.roleId, 100);
+    if ((!username && !validId(userId)) || !roleId) return json(res, 400, { error: 'Enter a Roblox username or user ID and select a destination role.' });
+    const { record } = await accessFor(guildId);
+    const role = (record.roles || []).find(r => String(r.id) === roleId);
+    if (!role) return json(res, 400, { error: 'That role is not in the connected group role list.' });
+    let targetId = userId;
+    if (!targetId) {
+      const lookup = await fetch('https://users.roblox.com/v1/usernames/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usernames: [username], excludeBannedUsers: true }) });
+      const result = await lookup.json().catch(() => ({}));
+      targetId = String(result.data?.[0]?.id || '');
+      if (!validId(targetId)) return json(res, 404, { error: 'Roblox could not find that username.' });
+    }
+    const result = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(targetId) + ':assignRole', { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + roleId }) });
+    const state = await stateFor(guildId);
+    await audit(guildId, state, 'rank_changed', 'Assigned ' + role.name + ' to Roblox user ' + targetId + '.', session.user);
+    json(res, 200, { ok: true, userId: targetId, role, membership: result });
+  });
+
+  route('post', '/applications', async (req, res, guildId, session) => {
+    const state = await stateFor(guildId);
+    const body = req.body || {};
+    const username = safeText(body.username, 40);
+    const answers = Array.isArray(body.answers) ? body.answers.slice(0, 15).map(a => safeText(a, 1500)) : [];
+    if (!username || !answers.length) return json(res, 400, { error: 'Provide the applicant username and application answers.' });
+    const rows = await db.get('pluto:roblox-applications:' + guildId, []);
+    const application = { id: crypto.randomUUID(), username, robloxUserId: validId(body.robloxUserId) ? String(body.robloxUserId) : null, answers, status: 'pending', submittedAt: new Date().toISOString(), reviewedAt: null, reviewerId: null, reviewerNote: '' };
+    rows.push(application);
+    await db.set('pluto:roblox-applications:' + guildId, rows.slice(-1000));
+    await audit(guildId, state, 'application_submitted', 'Application submitted by ' + username + '.', session.user);
+    json(res, 201, { application });
+  });
+
+  route('post', '/applications/:applicationId/review', async (req, res, guildId, session) => {
+    const status = String(req.body?.status || '');
+    if (!['accepted', 'rejected'].includes(status)) return json(res, 400, { error: 'Choose accepted or rejected.' });
+    const rows = await db.get('pluto:roblox-applications:' + guildId, []);
+    const item = rows.find(a => a.id === req.params.applicationId);
+    if (!item) return json(res, 404, { error: 'Application not found.' });
+    item.status = status;
+    item.reviewedAt = new Date().toISOString();
+    item.reviewerId = session.user.id;
+    item.reviewerNote = safeText(req.body?.note, 500);
+    await db.set('pluto:roblox-applications:' + guildId, rows);
+    const state = await stateFor(guildId);
+    if (status === 'accepted' && state.applications.autoRankRoleId && item.robloxUserId) {
+      const { record } = await accessFor(guildId);
+      const role = (record.roles || []).find(r => String(r.id) === String(state.applications.autoRankRoleId));
+      if (role) await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(item.robloxUserId) + ':assignRole', { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id }) });
+    }
+    await audit(guildId, state, 'application_' + status, 'Reviewed application from ' + item.username + '.', session.user);
+    json(res, 200, { ok: true, application: item });
+  });
+
+  route('post', '/sessions', async (req, res, guildId, session) => {
+    const title = safeText(req.body?.title, 100), startsAt = new Date(req.body?.startsAt);
+    if (!title || !Number.isFinite(startsAt.getTime()) || startsAt.getTime() < Date.now() - 60000) return json(res, 400, { error: 'Enter a session title and a future start time.' });
+    const state = await stateFor(guildId);
+    const item = { id: crypto.randomUUID(), title, type: safeText(req.body?.type || 'Training', 30), startsAt: startsAt.toISOString(), host: safeText(req.body?.host || session.user.username, 80), channelId: validId(req.body?.channelId) ? String(req.body.channelId) : null, status: 'scheduled', attendees: [], createdBy: session.user.id, createdAt: new Date().toISOString() };
+    state.sessions.unshift(item);
+    state.sessions = state.sessions.slice(0, 100);
+    await save(guildId, state);
+    if (item.channelId) await discord('/channels/' + item.channelId + '/messages', { method: 'POST', headers: { Authorization: 'Bot ' + botToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ embeds: [{ title: 'Roblox ' + item.type, description: '**' + item.title + '**\nHost: ' + item.host + '\nStarts: <t:' + Math.floor(startsAt.getTime()/1000) + ':F>', color: 0xA78BFA, footer: { text: 'Pluto Roblox Management' } }] }) });
+    await audit(guildId, state, 'session_created', 'Scheduled ' + title + '.', session.user);
+    json(res, 201, { session: item });
+  });
+
+  route('post', '/sessions/:sessionId/attendance', async (req, res, guildId, session) => {
+    const state = await stateFor(guildId), item = state.sessions.find(s => s.id === req.params.sessionId);
+    if (!item) return json(res, 404, { error: 'Session not found.' });
+    const username = safeText(req.body?.username, 40);
+    if (!username) return json(res, 400, { error: 'Enter the attendee Roblox username.' });
+    if (!item.attendees.some(a => a.username.toLowerCase() === username.toLowerCase())) item.attendees.push({ username, userId: validId(req.body?.userId) ? String(req.body.userId) : null, checkedInAt: new Date().toISOString(), checkedInBy: session.user.id });
+    await save(guildId, state);
+    json(res, 200, { ok: true, attendees: item.attendees });
+  });
+
+  route('put', '/staff/:userId', async (req, res, guildId, session) => {
+    if (!validId(req.params.userId)) return json(res, 400, { error: 'Invalid Roblox user ID.' });
+    const state = await stateFor(guildId), id = String(req.params.userId);
+    const old = state.staff[id] || { warnings: [], notes: [], rankHistory: [] };
+    const action = String(req.body?.action || 'note');
+    if (!['note', 'warning', 'strike'].includes(action)) return json(res, 400, { error: 'Choose note, warning or strike.' });
+    const entry = { id: crypto.randomUUID(), type: action, text: safeText(req.body?.text, 500), actor: session.user.id, at: new Date().toISOString() };
+    if (!entry.text) return json(res, 400, { error: 'Enter a note or reason.' });
+    if (action === 'note') old.notes.unshift(entry); else old.warnings.unshift(entry);
+    old[action === 'note' ? 'notes' : 'warnings'] = old[action === 'note' ? 'notes' : 'warnings'].slice(0, 100);
+    state.staff[id] = old;
+    await audit(guildId, state, 'staff_' + action, action + ' added for Roblox user ' + id + '.', session.user);
+    json(res, 200, { ok: true, staff: old });
+  });
+
+  route('put', '/role-binds', async (req, res, guildId, session) => {
+    const rows = Array.isArray(req.body?.binds) ? req.body.binds.slice(0, 100) : null;
+    if (!rows || rows.some(row => !validId(row.discordRoleId) || !safeText(row.robloxRoleId, 100))) return json(res, 400, { error: 'Each role bind needs a Discord role and Roblox role.' });
+    const state = await stateFor(guildId);
+    const { record } = await accessFor(guildId);
+    const allowed = new Set((record.roles || []).map(role => String(role.id)));
+    if (rows.some(row => !allowed.has(String(row.robloxRoleId)))) return json(res, 400, { error: 'A selected Roblox role is no longer available in this group.' });
+    state.roleBinds = rows.map(row => ({ discordRoleId: String(row.discordRoleId), robloxRoleId: String(row.robloxRoleId) }));
+    await audit(guildId, state, 'role_binds_updated', 'Updated Roblox to Discord role bindings.', session.user);
+    json(res, 200, { ok: true, binds: state.roleBinds });
+  });
+
+  route('post', '/role-binds/sync', async (_req, res, guildId, session) => {
+    const state = await stateFor(guildId), { record } = await accessFor(guildId);
+    let synced = 0, skipped = 0;
+    for (const bind of state.roleBinds) {
+      const keys = await db.list('pluto:roblox-link:roblox:');
+      for (const key of keys) {
+        const link = await db.get(key, null);
+        if (!link?.robloxId || !link?.discordId) continue;
+        try {
+          const membership = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(link.robloxId));
+          const rolePaths = membership.roles || [membership.role].filter(Boolean);
+          const hasRole = rolePaths.some(path => String(path).endsWith('/' + bind.robloxRoleId));
+          const method = hasRole ? 'PUT' : 'DELETE';
+          const routePath = '/guilds/' + guildId + '/members/' + link.discordId + '/roles/' + bind.discordRoleId;
+          await discord(routePath, { method, headers: { Authorization: 'Bot ' + botToken } });
+          if (hasRole) synced++;
+        } catch { skipped++; }
+      }
+    }
+    await audit(guildId, state, 'role_bind_sync', 'Role bind sync completed. Updated ' + synced + ', skipped ' + skipped + '.', session.user);
+    json(res, 200, { ok: true, synced, skipped });
+  });
+
+  app.post('/api/roblox/activity/:guildId/heartbeat', async (req, res) => {
+    try {
+      const guildId = String(req.params.guildId || '');
+      if (!validId(guildId)) return json(res, 400, { error: 'Invalid server ID.' });
+      const state = await stateFor(guildId);
+      const supplied = String(req.headers['x-pluto-key'] || '');
+      const hash = crypto.createHash('sha256').update(supplied).digest('hex');
+      if (!state.activity.enabled || !state.activity.integrationKeyHash || !crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(state.activity.integrationKeyHash))) return json(res, 401, { error: 'Invalid integration key.' });
+      const playerIds = Array.isArray(req.body?.players) ? [...new Set(req.body.players.map(String).filter(validId))].slice(0, 100) : [];
+      const minutes = Math.max(0, Math.min(5, Number(req.body?.minutes) || 1));
+      const now = new Date().toISOString();
+      for (const userId of playerIds) {
+        const key = 'pluto:roblox-activity:' + guildId + ':' + userId;
+        const old = await db.get(key, { userId, totalMinutes: 0, weeklyMinutes: 0, firstSeenAt: now });
+        const updated = { ...old, userId, totalMinutes: (old.totalMinutes || 0) + minutes, weeklyMinutes: (old.weeklyMinutes || 0) + minutes, lastSeenAt: now };
+        await db.set(key, updated);
+      }
+      json(res, 200, { ok: true, recorded: playerIds.length });
+    } catch (error) { console.error('[Roblox activity heartbeat]', error.message); json(res, 500, { error: 'Activity heartbeat failed.' }); }
+  });
+}
+
+function stateRoleExists(_state, roleId) { return /^\d{1,20}$/.test(String(roleId || '')); }
+
+function buildStudioScript(guildId, key, baseUrl) {
+  return `-- Pluto Roblox Activity Integration
+-- Place this Script in ServerScriptService. Enable HttpService in Game Settings > Security.
+-- Keep this key private. Rotate it in Pluto if it is exposed.
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local ENDPOINT = "${baseUrl}/api/roblox/activity/${guildId}/heartbeat"
+local INTEGRATION_KEY = "${key}"
+local INTERVAL_SECONDS = 60
+
+local function sendHeartbeat()
+    local ids = {}
+    for _, player in ipairs(Players:GetPlayers()) do
+        table.insert(ids, tostring(player.UserId))
+    end
+    local ok, response = pcall(function()
+        return HttpService:RequestAsync({
+            Url = ENDPOINT,
+            Method = "POST",
+            Headers = {
+                ["Content-Type"] = "application/json",
+                ["X-Pluto-Key"] = INTEGRATION_KEY
+            },
+            Body = HttpService:JSONEncode({ players = ids, minutes = 1 })
+        })
+    end)
+    if not ok then
+        warn("[Pluto] Activity heartbeat failed: " .. tostring(response))
+    elseif not response.Success then
+        warn("[Pluto] Activity API returned HTTP " .. tostring(response.StatusCode))
+    end
+end
+
+while true do
+    sendHeartbeat()
+    task.wait(INTERVAL_SECONDS)
+end
+`;
+}
