@@ -5,13 +5,7 @@ process.env.NODE_ENV = 'test';
 const client = new Client({ intents: [] });
 await loadCommands(client);
 
-const expected = [
-  'addrole','afk','avatar','ban','boticon','botname','botrestart','cases','christmas','clean','dadjoke',
-  'deleterole','dm','dog','flip','ignorerole','joinrole','kick','lock','logging',
-  'massban','masskick','modconfig','modlogs','nickname','ping','poll','prefix','presetmessage','purge',
-  'removerole','review','role','roll','say','ticket','serverinfo','slowmode','softban','timeout','unban',
-  'unlock','untimeout','uptime','usernotes','verify','warn','warnings','whois',
-].sort();
+const expected = ['addrole', 'afk', 'antiinvite', 'antinuke', 'antiraid', 'antispam', 'ask', 'avatar', 'ban', 'boticon', 'botname', 'botrestart', 'cases', 'clean', 'dadjoke', 'deleterole', 'dm', 'dog', 'flip', 'ignorerole', 'joinrole', 'kick', 'lock', 'logging', 'massban', 'masskick', 'membercount', 'modconfig', 'modlogs', 'nickname', 'ping', 'poll', 'prefix', 'presetmessage', 'purge', 'removerole', 'review', 'role', 'roll', 'say', 'serverinfo', 'slowmode', 'softban', 'suggestion', 'ticket', 'timeout', 'unban', 'unlock', 'untimeout', 'uptime', 'usernotes', 'verification', 'verify', 'warn', 'warnings', 'whois'].sort();
 const loaded = [...client.commands.keys()].sort();
 const missing = expected.filter(name => !loaded.includes(name));
 const unexpected = loaded.filter(name => !expected.includes(name));
