@@ -102,7 +102,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       session_cancelled: 'Session cancelled',
       session_attendance: 'Session attendance recorded'
     };
-    const actionLabel = actionLabels[action] || safeText(action.replace(/_/g, ' ').replace(/\b\\w/g, value => value.toUpperCase()), 90);
+    const actionLabel = actionLabels[action] || safeText(action.replace(/_/g, ' ').replace(/^./, value => value.toUpperCase()), 90);
     const config = await db.get('guild:' + guildId + ':config', {}) || {};
     const auditChannelId = config.logging?.channels?.audit ?? config.logging?.channelId ?? config.logChannelId ?? config.modLogChannelId;
     if (auditChannelId) {
