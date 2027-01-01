@@ -3,9 +3,12 @@ import { ChannelType } from 'discord.js';
 const LOCK_REASON = 'Pluto verification access gate';
 
 export async function applyVerificationChannelLock(channel, verification) {
-  if (!channel?.guild || !verification?.roleId) return false;
-
-  const isVerificationChannel = channel.id === verification.channelId;
+  if (!channel?.guild) return false;
+  const panels = Array.isArray(verification.panels) && verification.panels.length
+    ? verification.panels.filter(panel => panel.enabled !== false)
+    : (verification.roleId ? [verification] : []);
+  if (!panels.length) return false;
+  const isVerificationChannel = panels.some(panel => panel.channelId === channel.id);
   await channel.permissionOverwrites.edit(
     channel.guild.roles.everyone,
     {
@@ -17,13 +20,11 @@ export async function applyVerificationChannelLock(channel, verification) {
     LOCK_REASON
   );
 
-  const verifiedRole = channel.guild.roles.cache.get(verification.roleId);
-  if (verifiedRole) {
-    await channel.permissionOverwrites.edit(
-      verifiedRole,
-      { ViewChannel: true },
-      { reason: LOCK_REASON }
-    );
+  for (const panel of panels) {
+    const verifiedRole = channel.guild.roles.cache.get(panel.roleId);
+    if (verifiedRole) {
+      await channel.permissionOverwrites.edit(verifiedRole, { ViewChannel: true }, { reason: LOCK_REASON });
+    }
   }
 
   return true;
