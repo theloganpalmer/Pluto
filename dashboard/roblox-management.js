@@ -511,6 +511,7 @@ function buildStudioScript(guildId, groupId, key, minimumRank, applicationToken,
 -- Place this Script in ServerScriptService. Enable HttpService in Game Settings > Security.
 -- Keep this key private. Rotate it in Pluto if it is exposed.
 local Players = game:GetService("Players")
+local GroupService = game:GetService("GroupService")
 local HttpService = game:GetService("HttpService")
 local ENDPOINT = "${baseUrl}/api/roblox/activity/${guildId}/heartbeat"
 local INACTIVITY_ENDPOINT = "${baseUrl}/api/roblox/activity/${guildId}/inactivity"
@@ -521,6 +522,20 @@ local INTEGRATION_KEY = "${key}"
 local GROUP_ID = ${groupId}
 local MINIMUM_RANK = ${minimumRank}
 local INTERVAL_SECONDS = 60
+
+local function getHighestGroupRank(player)
+    local ok, membership = pcall(function()
+        return GroupService:GetRolesInGroupAsync(player.UserId, GROUP_ID)
+    end)
+    if not ok or not membership or not membership.IsMember then
+        return 0
+    end
+    local highestRank = 0
+    for _, role in ipairs(membership.Roles or {}) do
+        highestRank = math.max(highestRank, tonumber(role.Rank) or 0)
+    end
+    return highestRank
+end
 
 local function submitInactivity(player, days, reason)
     local ok, response = pcall(function()
@@ -549,8 +564,7 @@ local function hookPlayer(player)
         local daysText, reason = string.match(message, "^/inactive%s+(%d+)%s+(.+)$")
         local days = tonumber(daysText)
         if days and days >= 1 and days <= 90 and reason then
-            local ok, rank = pcall(function() return player:GetRankInGroupAsync(GROUP_ID) end)
-            if ok and rank >= MINIMUM_RANK then submitInactivity(player, days, reason) end
+            if getHighestGroupRank(player) >= MINIMUM_RANK then submitInactivity(player, days, reason) end
         end
         local applicationText = string.match(message, "^/apply%s+(.+)$")
         if applicationText and APPLICATION_TOKEN ~= "" then
@@ -568,8 +582,7 @@ local function hookPlayer(player)
         end
         local sessionId = string.match(message, "^/attend%s+([%w_-]+)$")
         if sessionId then
-            local ok, rank = pcall(function() return player:GetRankInGroupAsync(GROUP_ID) end)
-            if ok and rank >= MINIMUM_RANK then
+            if getHighestGroupRank(player) >= MINIMUM_RANK then
                 pcall(function()
                     HttpService:RequestAsync({
                         Url = ATTENDANCE_ENDPOINT,
@@ -589,8 +602,7 @@ local function sendHeartbeat()
     local ids = {}
     local names = {}
     for _, player in ipairs(Players:GetPlayers()) do
-        local ok, rank = pcall(function() return player:GetRankInGroupAsync(GROUP_ID) end)
-        if ok and rank >= MINIMUM_RANK then
+        if getHighestGroupRank(player) >= MINIMUM_RANK then
             local userId = tostring(player.UserId)
             table.insert(ids, userId)
             names[userId] = player.Name
