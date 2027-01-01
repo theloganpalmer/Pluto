@@ -134,6 +134,11 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     }
     const result = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(targetId) + ':assignRole', { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + roleId }) });
     const state = await stateFor(guildId);
+    const staff = state.staff[targetId] || { warnings: [], notes: [], rankHistory: [] };
+    staff.rankHistory = staff.rankHistory || [];
+    staff.rankHistory.unshift({ roleId: String(role.id), roleName: role.name, changedAt: new Date().toISOString(), changedBy: session.user.id });
+    staff.rankHistory = staff.rankHistory.slice(0, 100);
+    state.staff[targetId] = staff;
     await audit(guildId, state, 'rank_changed', 'Assigned ' + role.name + ' to Roblox user ' + targetId + '.', session.user);
     json(res, 200, { ok: true, userId: targetId, role, membership: result });
   });
@@ -251,7 +256,8 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     const guildId = String(req.params.guildId || '');
     if (!validId(guildId)) return json(res, 400, { error: 'Invalid application link.' });
     const state = await stateFor(guildId);
-    if (!state.applications.enabled || !state.applications.publicToken || !crypto.timingSafeEqual(Buffer.from(String(req.params.token)), Buffer.from(String(state.applications.publicToken)))) return json(res, 404, { error: 'This application form is unavailable.' });
+    const supplied = Buffer.from(String(req.params.token)), expected = Buffer.from(String(state.applications.publicToken || ''));
+    if (!state.applications.enabled || !expected.length || supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) return json(res, 404, { error: 'This application form is unavailable.' });
     json(res, 200, { title: state.applications.title, description: state.applications.description, questions: state.applications.questions || [] });
   });
   app.post('/api/roblox/apply/:guildId/:token', async (req, res) => {
