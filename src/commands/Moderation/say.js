@@ -1,5 +1,6 @@
 import {
     SlashCommandBuilder,
+    EmbedBuilder,
     PermissionFlagsBits,
     ChannelType,
     MessageFlags,
@@ -45,6 +46,12 @@ export default {
                 .setName('channel')
                 .setDescription('Channel to send in (defaults to the current channel)')
                 .addChannelTypes(...TEXT_CHANNEL_TYPES)
+                .setRequired(false),
+        )
+        .addBooleanOption((option) =>
+            option
+                .setName('embed')
+                .setDescription('Send the message inside Pluto’s purple embed instead of plain text')
                 .setRequired(false),
         )
         
@@ -101,7 +108,18 @@ export default {
             });
         }
 
-        const sentMessage = await channel.send({ content: message });
+        const useEmbed = interaction.options.getBoolean('embed') ?? false;
+        const payload = useEmbed
+            ? {
+                embeds: [
+                    new EmbedBuilder()
+                        .setColor(0xA78BFA)
+                        .setDescription(message),
+                ],
+            }
+            : { content: message };
+
+        const sentMessage = await channel.send(payload);
 
         await logEvent({
             client,
@@ -118,6 +136,7 @@ export default {
                     messageId: sentMessage.id,
                     moderatorId: interaction.user.id,
                     messageLength: message.length,
+                    embedded: useEmbed,
                 },
             },
         });
