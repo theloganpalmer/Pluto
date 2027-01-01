@@ -769,6 +769,7 @@ app.post('/api/guilds/:guildId/roblox/group', requireSession, authorizeGuild, as
     if (!/^\d{1,20}$/.test(groupId) || BigInt(groupId) <= 0n) return res.status(400).json({ error: 'Enter a valid Roblox group ID.' });
     const key = 'pluto:roblox-group-connection:' + req.params.guildId;
     const record = await db.get(key, null);
+    const previousGroupId = record?.groupId || null;
     if (!record?.token) return res.status(409).json({ error: 'Connect a Roblox account before selecting a group.' });
     const secret = crypto.scryptSync(VERIFY_SECRET, 'pluto-roblox-group-oauth-v1', 32);
     const stored = record.token;
@@ -801,6 +802,12 @@ app.post('/api/guilds/:guildId/roblox/group', requireSession, authorizeGuild, as
     const groupResponse = await fetch('https://apis.roblox.com/cloud/v2/groups/' + encodeURIComponent(groupId), { headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' } });
     const groupBody = await groupResponse.json().catch(() => ({}));
     record.groupId = groupId;
+    if (previousGroupId && previousGroupId !== groupId) {
+      const managementKey = 'pluto:roblox-management:' + req.params.guildId;
+      const management = await db.get(managementKey, {});
+      management.activity = { ...(management.activity || {}), enabled: false, integrationKeyHash: null };
+      await db.set(managementKey, management);
+    }
     record.groupName = groupBody.displayName || groupBody.name || roleBody.group?.name || roleBody.name || ('Group ' + groupId);
     record.roles = roles.map(role => {
       const rawId = role.id || role.roleId || role.path || '';
