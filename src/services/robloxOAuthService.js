@@ -15,7 +15,7 @@ export async function getRobloxLinkByDiscordId(discordId) {
   return db.get('pluto:roblox-link:discord:' + String(discordId), null);
 }
 
-export async function createRobloxAuthorizationUrl(guildId, discordId) {
+export async function createRobloxAuthorizationUrl(guildId, discordId, panelId = null) {
   if (!DASHBOARD_URL || SECRET.length < 32) {
     throw new Error('Roblox OAuth is not configured on Pluto.');
   }
@@ -27,6 +27,7 @@ export async function createRobloxAuthorizationUrl(guildId, discordId) {
   const payload = Buffer.from(JSON.stringify({
     guildId: String(guildId),
     userId: String(discordId),
+    panelId: panelId ? String(panelId) : null,
     nonce,
     expiresAt,
   })).toString('base64url');
@@ -35,6 +36,7 @@ export async function createRobloxAuthorizationUrl(guildId, discordId) {
   await db.set('temp:pluto_roblox_state:' + nonce, {
     guildId: String(guildId),
     userId: String(discordId),
+    panelId: panelId ? String(panelId) : null,
     verifier,
     challenge,
     expiresAt,
