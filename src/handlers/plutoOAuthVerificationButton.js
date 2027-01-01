@@ -5,13 +5,17 @@ import { getRobloxLinkByDiscordId, createRobloxAuthorizationUrl } from '../servi
 
 export default {
   customId: 'pluto_verify_oauth',
-  async execute(interaction) {
+  async execute(interaction, _client, args = []) {
     if (!interaction.guildId) {
       return interaction.reply({ content: 'Verification can only be started inside a server.', flags: MessageFlags.Ephemeral });
     }
 
     const config = await getGuildConfig(interaction.client, interaction.guildId);
-    const verification = config?.verification;
+    const rootVerification = config?.verification;
+    const panelId = args[0] || null;
+    const verification = panelId
+      ? (rootVerification?.panels || []).find(panel => panel.id === panelId && panel.enabled !== false)
+      : rootVerification;
     if (!verification?.enabled) {
       return interaction.reply({ content: 'Verification is not enabled in this server.', flags: MessageFlags.Ephemeral });
     }
@@ -21,7 +25,7 @@ export default {
       const linked = await getRobloxLinkByDiscordId(interaction.user.id);
       if (!linked) {
         try {
-          const url = await createRobloxAuthorizationUrl(interaction.guildId, interaction.user.id);
+          const url = await createRobloxAuthorizationUrl(interaction.guildId, interaction.user.id, panelId);
           return interaction.reply({
             content: 'Continue to Roblox to securely link your account. This link expires in 10 minutes and is tied to your Discord account. Pluto never receives your Roblox password.',
             components: [new ActionRowBuilder().addComponents(
