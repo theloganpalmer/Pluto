@@ -3,6 +3,16 @@ import { SlashCommandBuilder, ChannelType, EmbedBuilder, MessageFlags, Permissio
 const keyFor = guildId => 'guild:' + guildId + ':reaction_roles';
 const emojiKey = emoji => emoji.id ? 'id:' + emoji.id : 'name:' + emoji.name;
 const canManage = interaction => Boolean(interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageRoles) || interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator));
+const blockedRolePermissions = [
+  PermissionsBitField.Flags.Administrator,
+  PermissionsBitField.Flags.ManageGuild,
+  PermissionsBitField.Flags.ManageRoles,
+  PermissionsBitField.Flags.ManageChannels,
+  PermissionsBitField.Flags.ManageWebhooks,
+  PermissionsBitField.Flags.BanMembers,
+  PermissionsBitField.Flags.KickMembers,
+  PermissionsBitField.Flags.ModerateMembers,
+];
 
 export default {
   data: new SlashCommandBuilder().setName('reactionroles').setDescription('Create and manage reaction role messages')
@@ -41,6 +51,9 @@ export default {
     const description = interaction.options.getString('description', true), emojiText = interaction.options.getString('emoji', true);
     const role = interaction.options.getRole('role');
     if (!channel?.isTextBased?.() || !role || role.managed || role.id === guildId) return interaction.reply({ content: 'Choose a text channel and a role Pluto can assign.', flags: MessageFlags.Ephemeral });
+    if (blockedRolePermissions.some(permission => role.permissions.has(permission))) {
+      return interaction.reply({ content: 'For security, reaction roles cannot grant administrator, moderation, or server-management permissions.', flags: MessageFlags.Ephemeral });
+    }
     const botMember = interaction.guild.members.me;
     if (!botMember?.permissions.has(PermissionsBitField.Flags.ManageRoles) || role.position >= botMember.roles.highest.position) return interaction.reply({ content: 'Pluto needs Manage Roles, and the selected role must be below Pluto’s highest role.', flags: MessageFlags.Ephemeral });
     const embed = new EmbedBuilder().setColor(0xA78BFA).setTitle(title).setDescription(description + '\n\nReact with ' + emojiText + ' to receive <@&' + role.id + '>.').setFooter({ text: 'Pluto ✦ Reaction Roles' });
