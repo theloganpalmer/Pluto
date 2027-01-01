@@ -89,7 +89,8 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
       activity_reset: 'Activity quota reset',
       inactivity_approved: 'Inactivity request approved',
       inactivity_rejected: 'Inactivity request rejected',
-      inactivity_issued: 'Staff inactivity notice issued',
+      inactivity_submitted: 'Leave request submitted',
+      inactivity_issued: 'Staff leave notice issued',
       rank_changed: 'Roblox rank updated',
       application_accepted: 'Application accepted',
       application_rejected: 'Application rejected',
@@ -306,7 +307,7 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     notice.reviewedAt = new Date().toISOString();
     notice.reviewerId = session.user.id;
     notice.reviewNote = safeText(req.body?.note, 300);
-    await audit(guildId, state, 'inactivity_' + status, 'Inactivity request ' + (status === 'approved' ? 'approved' : 'rejected') + ' for ' + notice.username + (notice.reviewNote ? '. Staff note: ' + notice.reviewNote : '.'), session.user, notice.robloxUserId || notice.userId);
+    await audit(guildId, state, 'inactivity_' + status, (notice.type === 'loa' ? 'LOA' : notice.type === 'time_off' ? 'Time off' : 'Inactivity') + ' request ' + (status === 'approved' ? 'approved' : 'rejected') + ' for ' + notice.username + (notice.reviewNote ? '. Staff note: ' + notice.reviewNote : '.'), session.user, notice.robloxUserId || notice.userId);
     json(res, 200, { ok: true, notice });
   });
 
