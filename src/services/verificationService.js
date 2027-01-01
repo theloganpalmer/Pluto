@@ -29,7 +29,7 @@ const shouldKeepAuditTrail = verificationDefaults.keepAuditTrail ?? false;
 let lastCleanupAt = 0;
 
 export async function verifyUser(client, guildId, userId, options = {}) {
-    const { source = 'manual', moderatorId = null } = options;
+    const { source = 'manual', moderatorId = null, roleId = null } = options;
     
     try {
         
@@ -66,9 +66,10 @@ export async function verifyUser(client, guildId, userId, options = {}) {
             );
         }
 
-        await validateVerificationSetup(guild, guildConfig.verification);
+        const effectiveVerification = roleId ? { ...guildConfig.verification, roleId } : guildConfig.verification;
+        await validateVerificationSetup(guild, effectiveVerification);
 
-        const verifiedRole = guild.roles.cache.get(guildConfig.verification.roleId);
+        const verifiedRole = guild.roles.cache.get(effectiveVerification.roleId);
         const canAssignRole = await validateBotCanAssignRole(guild, verifiedRole.id);
         if (!canAssignRole) {
             throw createError(
