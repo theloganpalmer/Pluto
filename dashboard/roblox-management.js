@@ -246,33 +246,52 @@ export function registerRobloxManagementRoutes(app, { db, requireSession, author
     const rows = await db.get('pluto:roblox-applications:' + guildId, []);
     const item = rows.find(a => a.id === req.params.applicationId);
     if (!item) return json(res, 404, { error: 'Application not found.' });
+    if (item.status !== 'pending') return json(res, 409, { error: 'This application has already been reviewed.' });
+
+    const state = await stateFor(guildId);
+    if (status === 'accepted' && state.applications.autoRankRoleId) {
+      const { record } = await accessFor(guildId);
+      const role = (record.roles || []).find(r => String(r.id) === String(state.applications.autoRankRoleId));
+      if (!role) return json(res, 409, { error: 'The configured automatic ranking role is no longer available. Update the application settings before accepting this application.' });
+
+      let targetId = item.robloxUserId;
+      if (!targetId) {
+        const lookup = await fetch('https://users.roblox.com/v1/usernames/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ usernames: [item.username], excludeBannedUsers: true })
+        });
+        const result = await lookup.json().catch(() => ({}));
+        targetId = String(result.data?.[0]?.id || '');
+      }
+      if (!validId(targetId)) return json(res, 400, { error: 'Could not resolve this applicant to a Roblox account. The application remains pending.' });
+
+      const { membershipId } = await membershipFor(guildId, record.groupId, targetId);
+      const assignment = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(membershipId) + ':assignRole', {
+        method: 'POST',
+        body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id })
+      });
+      item.robloxUserId = targetId;
+      await syncDiscordRolesForRobloxUser(guildId, targetId, assignment.roles?.length ? assignment.roles : [role.id])
+        .catch(error => console.warn('[Roblox application role bind sync]', error.message));
+
+      const profile = state.staff[targetId] || { warnings: [], notes: [], rankHistory: [] };
+      profile.rankHistory = profile.rankHistory || [];
+      profile.rankHistory.unshift({
+        roleId: String(role.id),
+        roleName: role.name,
+        changedAt: new Date().toISOString(),
+        changedBy: session.user.id,
+        source: 'application'
+      });
+      state.staff[targetId] = profile;
+    }
+
     item.status = status;
     item.reviewedAt = new Date().toISOString();
     item.reviewerId = session.user.id;
     item.reviewerNote = safeText(req.body?.note, 500);
     await db.set('pluto:roblox-applications:' + guildId, rows);
-    const state = await stateFor(guildId);
-    if (status === 'accepted' && state.applications.autoRankRoleId) {
-      const { record } = await accessFor(guildId);
-      const role = (record.roles || []).find(r => String(r.id) === String(state.applications.autoRankRoleId));
-      let targetId = item.robloxUserId;
-      if (!targetId) {
-        const lookup = await fetch('https://users.roblox.com/v1/usernames/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usernames: [item.username], excludeBannedUsers: true }) });
-        const result = await lookup.json().catch(() => ({}));
-        targetId = String(result.data?.[0]?.id || '');
-        if (validId(targetId)) item.robloxUserId = targetId;
-      }
-      if (role && validId(targetId)) {
-        const { membershipId } = await membershipFor(guildId, record.groupId, targetId);
-        const assignment = await roblox(guildId, '/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(membershipId) + ':assignRole', { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id }) });
-        await syncDiscordRolesForRobloxUser(guildId, targetId, assignment.roles?.length ? assignment.roles : [role.id]).catch(error => console.warn('[Roblox application role bind sync]', error.message));
-        const profile = state.staff[targetId] || { warnings: [], notes: [], rankHistory: [] };
-        profile.rankHistory = profile.rankHistory || [];
-        profile.rankHistory.unshift({ roleId: String(role.id), roleName: role.name, changedAt: new Date().toISOString(), changedBy: session.user.id, source: 'application' });
-        state.staff[targetId] = profile;
-        await db.set('pluto:roblox-applications:' + guildId, rows);
-      }
-    }
     await audit(guildId, state, 'application_' + status, 'Reviewed application from ' + item.username + '.', session.user);
     json(res, 200, { ok: true, application: item });
   });
