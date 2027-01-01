@@ -214,6 +214,171 @@ app.get('/verify/callback',async(req,res)=>{
  }catch(e){console.error('OAuth2 verification failed:',e.message);return res.status(500).send(verificationPage('Could not complete verification','Please try again from Discord or contact server staff.'));}
 });
 
+
+function robloxVerificationState(raw) {
+  const parts = String(raw || '').split('.');
+  if (parts.length !== 2 || VERIFY_SECRET.length < 32) return null;
+  const signature = crypto.createHmac('sha256', VERIFY_SECRET).update(parts[0]).digest('base64url');
+  if (!equal(signature, parts[1])) return null;
+  try {
+    const state = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    if (!/^\\d{17,20}$/.test(state.guildId) || !/^\\d{17,20}$/.test(state.userId) ||
+        !/^[a-f0-9]{48}$/.test(state.nonce) || !Number.isFinite(Number(state.expiresAt)) ||
+        Number(state.expiresAt) < Date.now() || Number(state.expiresAt) > Date.now() + 660000) return null;
+    return state;
+  } catch { return null; }
+}
+
+app.get('/roblox/callback', async (req, res) => {
+  try {
+    if (req.query.error) return res.status(400).send(verificationPage('Roblox authorization cancelled', 'Return to Discord and run /verify again when you are ready.'));
+    const state = robloxVerificationState(req.query.state);
+    if (!state || !req.query.code) return res.status(400).send(verificationPage('Verification failed', 'The authorization response was invalid. Return to Discord and run /verify again.'));
+    const stateKey = 'temp:pluto_roblox_state:' + state.nonce;
+    const saved = await db.get(stateKey, null);
+    if (!saved || saved.userId !== state.userId || saved.guildId !== state.guildId ||
+        saved.expiresAt < Date.now() || !saved.verifier) {
+      return res.status(400).send(verificationPage('Link expired', 'This verification link was already used or has expired. Return to Discord and run /verify again.'));
+    }
+    await db.delete(stateKey);
+
+    const clientId = process.env.ROBLOX_CLIENT_ID;
+    const clientSecret = process.env.ROBLOX_CLIENT_SECRET;
+    const redirectUri = process.env.ROBLOX_REDIRECT_URI || 'https://useplutobot.xyz/roblox/callback';
+    if (!clientId || !clientSecret) throw new Error('Roblox OAuth credentials are not configured.');
+    const tokenForm = new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: String(req.query.code),
+      client_id: clientId,
+      client_secret: clientSecret,
+      redirect_uri: redirectUri,
+      code_verifier: saved.verifier,
+    });
+    const tokenResponse = await fetch('https://apis.roblox.com/oauth/v1/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: tokenForm,
+    });
+    const token = await tokenResponse.json().catch(() => ({}));
+    if (!tokenResponse.ok || !token.access_token) {
+      console.error('Roblox token exchange failed:', token.error || token.error_description || tokenResponse.status);
+      return res.status(400).send(verificationPage('Roblox authorization failed', 'Roblox could not complete the secure sign-in. Return to Discord and try again.'));
+    }
+
+    const profileResponse = await fetch('https://apis.roblox.com/oauth/v1/userinfo', {
+      headers: { Authorization: 'Bearer ' + token.access_token, Accept: 'application/json' },
+    });
+    const profile = await profileResponse.json().catch(() => ({}));
+    if (!profileResponse.ok || !/^\\d{1,20}$/.test(String(profile.sub || ''))) {
+      throw new Error('Roblox did not return a valid account identity.');
+    }
+
+    const robloxId = String(profile.sub);
+    const discordKey = 'pluto:roblox-link:discord:' + state.userId;
+    const robloxKey = 'pluto:roblox-link:roblox:' + robloxId;
+    const [existingDiscordLink, existingRobloxLink] = await Promise.all([
+      db.get(discordKey, null),
+      db.get(robloxKey, null),
+    ]);
+    if (existingRobloxLink && String(existingRobloxLink.discordId) !== state.userId) {
+      return res.status(409).send(verificationPage('Roblox account already linked', 'This Roblox account is already connected to another Discord account. Each Roblox account can only be linked once.'));
+    }
+    if (existingDiscordLink && String(existingDiscordLink.robloxId) !== robloxId) {
+      return res.status(409).send(verificationPage('Discord account already linked', 'Your Discord account is already linked to a different Roblox account. Contact server staff if you need help changing it.'));
+    }
+
+    const cfg = await db.get('guild:' + state.guildId + ':config', {});
+    const verification = cfg?.verification;
+    if (!verification?.enabled || !['roblox', 'both'].includes(verification.mode || 'general') ||
+        !/^\\d{17,20}$/.test(verification.roleId || '')) {
+      return res.status(403).send(verificationPage('Verification unavailable', 'This server is no longer configured for Roblox verification. Return to Discord and contact server staff.'));
+    }
+
+    const auth = { headers: { Authorization: 'Bot ' + BOT_TOKEN } };
+    const [member, roles, botUser] = await Promise.all([
+      discord('/guilds/' + state.guildId + '/members/' + state.userId, auth),
+      discord('/guilds/' + state.guildId + '/roles', auth),
+      discord('/users/@me', auth),
+    ]);
+    const botMember = await discord('/guilds/' + state.guildId + '/members/' + botUser.id, auth);
+    const role = roles.find(item => item.id === verification.roleId);
+    const botRoles = (botMember.roles || []).map(id => roles.find(item => item.id === id)).filter(Boolean);
+    const topRole = botRoles.sort((a, b) => b.position - a.position)[0];
+    const canManageRoles = botRoles.some(item => {
+      const permissions = BigInt(item.permissions || '0');
+      return (permissions & 268435456n) === 268435456n || (permissions & 8n) === 8n;
+    });
+    if (!role || role.managed || role.id === state.guildId || !topRole || role.position >= topRole.position || !canManageRoles) {
+      throw new Error('Pluto cannot assign the configured Verified role. Check its Manage Roles permission and role hierarchy.');
+    }
+
+    const linkedAt = existingDiscordLink?.linkedAt || new Date().toISOString();
+    const link = {
+      discordId: state.userId,
+      robloxId,
+      username: profile.preferred_username || profile.nickname || profile.name || 'Unknown',
+      displayName: profile.name || profile.nickname || profile.preferred_username || 'Unknown',
+      profileUrl: profile.profile || ('https://www.roblox.com/users/' + robloxId + '/profile'),
+      picture: profile.picture || null,
+      accountCreatedAt: Number.isFinite(Number(profile.created_at)) ? Number(profile.created_at) : null,
+      linkedAt,
+      updatedAt: new Date().toISOString(),
+    };
+    await db.set(discordKey, link);
+    await db.set(robloxKey, link);
+
+    const alreadyHadRole = (member.roles || []).includes(role.id);
+    if (!alreadyHadRole) {
+      await discord('/guilds/' + state.guildId + '/members/' + state.userId + '/roles/' + role.id, {
+        method: 'PUT',
+        headers: { Authorization: 'Bot ' + BOT_TOKEN },
+      });
+    }
+
+    const guild = await discord('/guilds/' + state.guildId, auth);
+    if (verification.logChannelId && /^\\d{17,20}$/.test(verification.logChannelId)) {
+      await discord('/channels/' + verification.logChannelId + '/messages', {
+        method: 'POST',
+        headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ embeds: [{
+          title: 'Roblox Account Verified',
+          color: 0xA78BFA,
+          fields: [
+            { name: 'Discord Member', value: '<@' + state.userId + '> (' + state.userId + ')' },
+            { name: 'Roblox Account', value: '[' + link.username + '](' + link.profileUrl + ') (' + robloxId + ')' },
+            { name: 'Display Name', value: String(link.displayName).slice(0, 100) },
+            { name: 'Role Assigned', value: '<@&' + role.id + '>' },
+            { name: 'Method', value: 'Roblox OAuth 2.0' },
+          ],
+          timestamp: new Date().toISOString(),
+          footer: { text: 'Pluto Verification' },
+        }] }),
+      }).catch(error => console.warn('Roblox verification log failed:', error.message));
+    }
+
+    const dm = await discord('/users/@me/channels', {
+      method: 'POST',
+      headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipient_id: state.userId }),
+    }).catch(() => null);
+    if (dm) await discord('/channels/' + dm.id + '/messages', {
+      method: 'POST',
+      headers: { Authorization: 'Bot ' + BOT_TOKEN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ embeds: [{
+        title: 'Roblox account verified!',
+        description: 'Your Roblox account **' + link.username + '** is now linked to your Discord account in **' + guild.name + '**. Your verified role has been assigned.',
+        color: 0xA78BFA,
+        footer: { text: 'Pluto ✦ Secure Roblox Verification' },
+      }] }),
+    }).catch(error => console.warn('Roblox verification DM failed:', error.message));
+
+    return res.send(verificationPage('You’re verified!', 'Your Roblox account has been securely linked to Discord and your server role has been assigned. You can return to Discord now.', true));
+  } catch (error) {
+    console.error('Roblox OAuth callback failed:', error.message);
+    return res.status(500).send(verificationPage('Could not complete verification', 'Please return to Discord and run /verify again. If the problem continues, contact server staff.'));
+  }
+});
+
 app.get('/auth/login', async (req, res) => {
   const requestedReturn = String(req.query.returnTo || '/');
   const returnTo = requestedReturn === '/support' ? '/support' : (requestedReturn === '/pluto-intelligence-4e7b9c2f81d64a53b6e0a7d9' ? requestedReturn : '/');
