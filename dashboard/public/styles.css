@@ -232,3 +232,79 @@ footer{border-color:var(--line);color:#9299a6;font-size:9px;letter-spacing:.8px}
 .mini:hover{background:#e9e4f1}
 @media(max-width:820px){.shell aside{width:auto;background:#222532}.shell main{padding:0 22px}.shell header{min-height:105px}}
 @media(max-width:600px){.shell main{padding:0 15px}.shell header h1{font-size:24px}.card{min-height:108px;padding:17px}.panel{padding:15px}.roblox-hero{padding:21px}.roblox-mark{width:64px;height:64px;flex-basis:64px;font-size:30px}}
+
+
+/* Pluto Studio: editorial, white-first interface with a confident lavender accent. */
+:root{--ink:#242039;--muted:#77718d;--line:#e9e4f2;--paper:#fff;--canvas:#faf9fc;--lav:#f3effb;--violet:#8060bd;--violet-dark:#69469f;--plum:#fff;font-family:Inter,"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{background:#faf9fc;color:var(--ink)}
+.shell aside{width:272px;padding:30px 22px 20px;background:#fff;color:#332b49;border-right:1px solid #ebe6f2;box-shadow:none}
+.brand{margin:0 0 52px;color:#29223b;font-size:23px;letter-spacing:-1.1px}
+.brand i{width:39px;height:39px;border:1px solid #eee8f5;border-radius:12px;background:#f6f2fc}
+.brand span{color:#9273c5}
+.shell aside>label{margin-left:8px;color:#a39ab3;font-size:9px;letter-spacing:1.5px}
+.shell aside #guild{margin:0 0 34px;padding:13px;border:1px solid #e9e3f0;border-radius:10px;background:#fbfaff;color:#403652}
+.shell aside nav{gap:7px}
+.shell aside nav button{padding:13px 14px;border-radius:9px;color:#777087;font-size:12px;font-weight:600}
+.shell aside nav button:hover{background:#f7f4fb;color:#5f438e;transform:translateX(2px)}
+.shell aside nav button.active{background:#f0eafa;color:#68499c;box-shadow:inset 3px 0 #8968c4}
+.shell aside .connected{color:#8064ad}
+.shell aside .user{border-color:#eee9f4}
+.shell aside .user img{border-radius:50%}
+.shell aside .user b{color:#3b334c}
+.shell aside .user button{color:#8060bd}
+.shell main{margin-left:272px;max-width:none;padding:0 clamp(28px,4.5vw,76px);background:#faf9fc}
+.shell header{min-height:118px;border-color:#eae5f0}
+.shell header .eyebrow{color:#9b91ad;letter-spacing:1.55px}
+.shell header h1{font-size:28px;font-weight:750;letter-spacing:-1.1px;color:#29233a}
+.header-actions{gap:8px}
+.add-server,.connect-pluto{min-height:38px;border-radius:9px;font-size:10px}
+.add-server{border-color:#e6e0ed;background:#fff;color:#6d5497}
+.add-server:hover{border-color:#cfc0e4;background:#fbf9ff}
+.connect-pluto{border-color:#7857b2;background:#7857b2;color:#fff}
+.connect-pluto:hover{background:#68489f}
+.live{color:#8b70b9}
+#content{max-width:1420px;padding:36px 0 56px;min-height:calc(100vh - 180px)}
+.cards{gap:18px}
+.card,.panel,.command{border:1px solid #eae5f0;border-radius:11px;background:#fff;box-shadow:0 2px 8px rgba(53,38,77,.025)}
+.card{min-height:132px;padding:21px 23px}
+.card:after{width:125px;height:125px;right:-45px;top:-54px;background:radial-gradient(circle,#eee5fb 0,rgba(238,229,251,0) 72%)}
+.card:hover{transform:translateY(-3px);border-color:#d6c8e9;box-shadow:0 10px 25px rgba(74,52,105,.075)}
+.card label{color:#8d849e;font-size:9px;letter-spacing:1.05px}
+.card strong{color:#34294a;font-size:30px;font-weight:750}
+.card small,.subtle{color:#8e879d}
+.head{margin:38px 0 16px}
+.head h2{color:#332844;font-size:16px;font-weight:720}
+.head p{color:#898198;font-size:11px}
+.panel{padding:23px}
+.panel h3{color:#382d4d;font-size:14px}
+.table th{border-color:#eeeaf3;color:#9991a5}
+.table td{border-color:#f0edf4;color:#554d63}
+.table tbody tr:hover{background:#fbf9fe}
+.tag{background:#f1ebfa;color:#7655aa;border-radius:5px}
+.tag.green,.green{background:#edf7f1;color:#4e8a68}
+.command{padding:18px 19px}
+.command:hover{border-color:#d8c9ed;box-shadow:0 8px 22px rgba(74,52,105,.065)}
+.command b{color:#392e4d}
+.command p{color:#817990}
+.search,.setting input[type=text],.setting select,.action-form input,.action-form select,.roblox-group-form input{border-color:#e6e0ed;border-radius:8px;background:#fff;color:#403650}
+.search:focus,.setting input[type=text]:focus,.setting select:focus,.action-form input:focus,.action-form select:focus{border-color:#bba6dc;box-shadow:0 0 0 3px #8968c41a}
+.settings-index{border-radius:10px}
+.settings-index a:hover{background:#f3eefb;color:#68499c}
+.settings-main .panel{padding:22px}
+.settings-main .setting{border-color:#f0edf4}
+.setting b{color:#433852}
+.setting small{color:#91899e}
+.save button,.action-button{background:#7959b4;border-radius:8px}
+.save button:hover,.action-button:hover{background:#69489f;box-shadow:0 5px 14px #7959b426}
+.secondary-button,.mini{color:#6f50a3;background:#f3effa;border-color:#e8e0f2}
+.secondary-button:hover,.mini:hover{background:#ece4f7}
+.notice{border-color:#e7def2;background:#f7f3fc;color:#674c91}
+.roblox-hero{border-color:#e7dff1;border-radius:12px;background:linear-gradient(112deg,#fff 0%,#f7f2fd 100%);box-shadow:none}
+.roblox-hero h2{color:#352847}
+.roblox-mark{border:1px solid #e9e1f1;border-radius:15px;color:#8060bd;background:#fff;box-shadow:0 5px 18px #4b326b0b}
+.roblox-modules .panel{border-radius:10px}
+.roblox-modules .panel:hover{transform:translateY(-3px);border-color:#d3c3e8;box-shadow:0 9px 22px rgba(74,52,105,.07)}
+.roblox-modules b,.roblox-group-panel h3{color:#392e4d}
+.roblox-modules p,.roblox-group-panel p,.roblox-disconnect p{color:#827a91}
+footer{border-color:#eae5f0;color:#a19aae}
+@media(max-width:820px){.shell aside{background:#fff;border-bottom:1px solid #ebe6f2}.shell aside nav button.active{box-shadow:inset 0 -2px #8968c4}.shell main{padding:0 22px}}
