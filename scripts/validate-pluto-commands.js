@@ -10,7 +10,7 @@ const expected = [
   'deleterole','dm','dog','flip','ignorerole','joinrole','kick','lock','logging',
   'massban','masskick','modconfig','modlogs','nickname','ping','poll','prefix','presetmessage','purge',
   'removerole','review','role','roll','say','ticket','serverinfo','slowmode','softban','timeout','unban',
-  'unlock','untimeout','uptime','usernotes','warn','warnings','whois',
+  'unlock','untimeout','uptime','usernotes','verify','warn','warnings','whois',
 ].sort();
 const loaded = [...client.commands.keys()].sort();
 const missing = expected.filter(name => !loaded.includes(name));
