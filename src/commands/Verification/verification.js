@@ -27,7 +27,7 @@ export default {
    if(sub==='disable'){config.verification={...(config.verification||{}),enabled:false};await setGuildConfig(client,interaction.guildId,config);return InteractionHelper.safeReply(interaction,{embeds:[successEmbed('Verification Disabled','Verification is disabled.')]});}
    const mode=interaction.options.getString('mode')||'general';
    if(!process.env.VERIFICATION_OAUTH_SECRET||process.env.VERIFICATION_OAUTH_SECRET.length<32||!process.env.DASHBOARD_URL) throw createError('OAuth environment missing',ErrorTypes.CONFIGURATION,'Verification is not configured on the hosting service yet.');
-   if((mode==='roblox'||mode==='both')&&(!process.env.ROBLOX_CLIENT_ID||!process.env.ROBLOX_CLIENT_SECRET||!process.env.ROBLOX_REDIRECT_URI)) throw createError('Roblox OAuth environment missing',ErrorTypes.CONFIGURATION,'Roblox OAuth is not configured on the hosting service yet.');
+   if((mode==='roblox'||mode==='both')&&(!process.env.VERIFICATION_OAUTH_SECRET||process.env.VERIFICATION_OAUTH_SECRET.length<32||!process.env.DASHBOARD_URL)) throw createError('Roblox OAuth environment missing',ErrorTypes.CONFIGURATION,'Roblox OAuth is not configured on Pluto yet.');
    const channel=interaction.options.getChannel('channel'),role=interaction.options.getRole('verified_role'),logChannel=interaction.options.getChannel('log_channel');
    const me=interaction.guild.members.me||await interaction.guild.members.fetchMe();
    if(role.id===interaction.guildId||role.managed||role.position>=me.roles.highest.position) throw createError('Invalid role hierarchy',ErrorTypes.PERMISSION,'Choose a normal role positioned below Pluto’s highest role.');
