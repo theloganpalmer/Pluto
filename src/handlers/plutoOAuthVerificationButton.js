@@ -1,7 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from 'discord.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
 import { verifyUser } from '../services/verificationService.js';
-import { getRobloxLinkByDiscordId, createRobloxAuthorizationUrl } from '../services/robloxOAuthService.js';
+import { getRobloxLinkByDiscordId, createRobloxAuthorizationUrl, createDiscordAuthorizationUrl } from '../services/robloxOAuthService.js';
 
 export default {
   customId: 'pluto_verify_oauth',
@@ -21,6 +21,19 @@ export default {
     }
 
     const mode = verification.mode || 'general';
+    if (mode === 'general') {
+      try {
+        const url = await createDiscordAuthorizationUrl(interaction.guildId, interaction.user.id, panelId);
+        return interaction.reply({
+          content: 'Continue with Discord to confirm your account. Pluto only receives your Discord identity. This link is tied to your Discord account and expires in 10 minutes.',
+          components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setLabel('Continue with Discord').setStyle(ButtonStyle.Link).setURL(url))],
+          flags: MessageFlags.Ephemeral,
+        });
+      } catch (error) {
+        return interaction.reply({ content: error.message || 'Discord verification is temporarily unavailable.', flags: MessageFlags.Ephemeral });
+      }
+    }
+
     if (mode === 'roblox' || mode === 'both') {
       const linked = await getRobloxLinkByDiscordId(interaction.user.id);
       if (!linked) {
