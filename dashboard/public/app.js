@@ -123,7 +123,7 @@ async function boot(){
   $('#username').textContent=me.user.global_name||me.user.username;$('#avatar').src=me.user.avatarUrl;
   if(!state.guilds.length){showApp();$('#content').innerHTML='<div class="panel empty">No servers found where you have Manage Server permission and Pluto is installed.</div>';return;}
   state.guildId=state.guilds.find(g=>g.id===new URLSearchParams(location.search).get('guild'))?.id||state.guilds[0].id;$('#guild').innerHTML=state.guilds.map(g=>'<option value="'+g.id+'">'+esc(g.name)+'</option>').join('');
-  showApp();await loadGuild();
+  showApp();$('#guild').value=state.guildId;await loadGuild();if(new URLSearchParams(location.search).get('roblox')==='connected'){page('roblox');history.replaceState({},'',location.pathname+'?guild='+state.guildId+'#roblox');}
  }catch(e){if(e.status===401){showLogin();return;}showApp();$('#content').innerHTML='<div class="panel error-panel"><h3>Could not load your dashboard</h3><p>'+esc(e.message||'A temporary connection issue occurred.')+'</p><button class="action-button" id="retry-dashboard">Try again</button></div>';$('#retry-dashboard')?.addEventListener('click',boot);}
 }
 document.addEventListener('click',e=>{const n=e.target.closest('[data-page]');if(n)page(n.dataset.page);const g=e.target.closest('[data-go]');if(g)page(g.dataset.go);});
