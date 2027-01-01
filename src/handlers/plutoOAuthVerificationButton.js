@@ -42,6 +42,7 @@ export default {
     const result = await verifyUser(interaction.client, interaction.guildId, interaction.user.id, {
       source: mode === 'general' ? 'verification_panel' : 'roblox_oauth',
       moderatorId: null,
+      roleId: verification.roleId,
     });
     return interaction.reply({
       content: result.status === 'already_verified'
