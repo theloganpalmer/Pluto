@@ -696,7 +696,7 @@ async function commands() {
     'addrole', 'afk', 'ask', 'avatar', 'antiinvite', 'antinuke', 'antiraid', 'antispam', 'ban', 'boticon', 'botname', 'botrestart', 'cases', 'clean',
     'dadjoke', 'deleterole', 'dm', 'dog', 'flip', 'ignorerole', 'joinrole', 'kick', 'membercount',
     'lock', 'logging', 'massban', 'masskick', 'modconfig', 'modlogs', 'nickname',
-    'ping', 'poll', 'prefix', 'purge', 'reactionroles', 'removerole', 'review', 'role', 'roll', 'say', 'suggestion', 'ticket',
+    'ping', 'poll', 'prefix', 'purge', 'reactionroles', 'removerole', 'robloxrank', 'review', 'role', 'roll', 'say', 'suggestion', 'ticket',
     'serverinfo', 'slowmode', 'softban', 'timedmessage', 'timeout', 'unban', 'unlock', 'untimeout',
     'uptime', 'usernotes', 'verification', 'verify', 'warn', 'warnings', 'whois'
   ]);
