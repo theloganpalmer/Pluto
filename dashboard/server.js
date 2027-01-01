@@ -806,7 +806,8 @@ app.post('/api/guilds/:guildId/roblox/group', requireSession, authorizeGuild, as
       const managementKey = 'pluto:roblox-management:' + req.params.guildId;
       const management = await db.get(managementKey, {});
       management.activity = { ...(management.activity || {}), enabled: false, integrationKeyHash: null };
-      management.applications = { ...(management.applications || {}), enabled: false, publicToken: null };
+      management.applications = { ...(management.applications || {}), enabled: false, publicToken: null, autoRankRoleId: null };
+      management.roleBinds = [];
       management.sessions = (management.sessions || []).map(item => ({ ...item, status: ['scheduled', 'in_progress'].includes(item.status) ? 'cancelled' : item.status }));
       await db.set(managementKey, management);
     }
@@ -829,7 +830,8 @@ app.delete('/api/guilds/:guildId/roblox', requireSession, authorizeGuild, async 
   const managementKey = 'pluto:roblox-management:' + guildId;
   const management = await db.get(managementKey, {});
   management.activity = { ...(management.activity || {}), enabled: false, integrationKeyHash: null };
-  management.applications = { ...(management.applications || {}), enabled: false, publicToken: null };
+  management.applications = { ...(management.applications || {}), enabled: false, publicToken: null, autoRankRoleId: null };
+  management.roleBinds = [];
   management.sessions = (management.sessions || []).map(item => ({ ...item, status: ['scheduled', 'in_progress'].includes(item.status) ? 'cancelled' : item.status }));
   await db.set(managementKey, management);
   return res.json({ success: true });
