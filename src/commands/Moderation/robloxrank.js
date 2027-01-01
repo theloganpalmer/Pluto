@@ -85,13 +85,15 @@ export default {
       }
       const accessToken = await groupToken(record);
       const membershipId = await membershipIdFor(record.groupId, userId, accessToken);
-      await robloxFetch('/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(membershipId) + ':assignRole', accessToken, { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id }) });
+      const assignment = await robloxFetch('/cloud/v2/groups/' + record.groupId + '/memberships/' + encodeURIComponent(membershipId) + ':assignRole', accessToken, { method: 'POST', body: JSON.stringify({ role: 'groups/' + record.groupId + '/roles/' + role.id }) });
       await client.db.set(connectionKey(guildId), record);
       const link = await client.db.get('pluto:roblox-link:roblox:' + userId, null);
+      const assignedRoleIds = new Set((assignment.roles?.length ? assignment.roles : [role.id]).filter(Boolean).map(value => String(value).split('/').filter(Boolean).at(-1)));
       for (const bind of management.roleBinds || []) {
         if (!link?.discordId) break;
-        const method = String(bind.robloxRoleId) === String(role.id) ? 'PUT' : 'DELETE';
-        await fetch('https://discord.com/api/v10/guilds/' + guildId + '/members/' + link.discordId + '/roles/' + bind.discordRoleId, { method, headers: { Authorization: 'Bot ' + (process.env.DISCORD_TOKEN || process.env.TOKEN) } }).catch(() => {});
+        const method = assignedRoleIds.has(String(bind.robloxRoleId)) ? 'PUT' : 'DELETE';
+        const response = await fetch('https://discord.com/api/v10/guilds/' + guildId + '/members/' + link.discordId + '/roles/' + bind.discordRoleId, { method, headers: { Authorization: 'Bot ' + (process.env.DISCORD_TOKEN || process.env.TOKEN) } });
+        if (!response.ok && response.status !== 404) console.warn('[Roblox Rank] Discord role bind update failed:', response.status);
       }
       management.staff ||= {};
       const staff = management.staff[userId] || { warnings: [], notes: [], rankHistory: [] };
