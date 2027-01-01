@@ -22,11 +22,12 @@ import { publishBotInfoAnnouncement } from './services/botInfoAnnouncement.js';
 import { publishCommandList } from './services/commandListAnnouncement.js';
 import { publishServerRules } from './services/serverRulesAnnouncement.js';
 import { closeExpiredSuggestionThreads } from './commands/Moderation/suggestion.js';
+import { runTimedMessages } from './services/timedMessageService.js';
 
 class TitanBot extends Client {
   constructor() {
     super({
-      partials: [Partials.Message, Partials.Channel],
+      partials: [Partials.Message, Partials.Channel, Partials.Reaction, Partials.User],
       intents: [
         
         GatewayIntentBits.Guilds,                        
@@ -270,6 +271,7 @@ class TitanBot extends Client {
     publishCommandList(this);
     publishServerRules(this);
     cron.schedule('* * * * *', runSafeTask('suggestion_thread_auto_close', () => closeExpiredSuggestionThreads(this)));
+    cron.schedule('* * * * *', runSafeTask('timed_message_scheduler', () => runTimedMessages(this)));
     if (config.features?.birthday) {
       cron.schedule('0 6 * * *', runSafeTask('birthday_check', () => checkBirthdays(this)));
     }
