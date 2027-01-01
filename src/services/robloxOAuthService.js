@@ -3,7 +3,12 @@ import { db } from '../utils/database/wrapper.js';
 
 const SECRET = process.env.VERIFICATION_OAUTH_SECRET || '';
 const DASHBOARD_HOST = process.env.DASHBOARD_URL || process.env.RAILWAY_SERVICE_PLUTO_DASHBOARD_URL || 'https://useplutobot.xyz';
-const DASHBOARD_URL = (/^https?:\\/\\//i.test(DASHBOARD_HOST) ? DASHBOARD_HOST : 'https://' + DASHBOARD_HOST).replace(/\\/$/, '');
+const DASHBOARD_WITH_SCHEME = DASHBOARD_HOST.startsWith('https://') || DASHBOARD_HOST.startsWith('http://')
+  ? DASHBOARD_HOST
+  : 'https://' + DASHBOARD_HOST;
+const DASHBOARD_URL = DASHBOARD_WITH_SCHEME.endsWith('/')
+  ? DASHBOARD_WITH_SCHEME.slice(0, -1)
+  : DASHBOARD_WITH_SCHEME;
 const STATE_TTL_SECONDS = 600;
 
 export async function getRobloxLinkByDiscordId(discordId) {
