@@ -10,7 +10,6 @@ import { logEvent } from '../../utils/moderation.js';
 import { logger } from '../../utils/logger.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 import { replyUserError, ErrorTypes } from '../../utils/errorHandler.js';
-import { sanitizeInput } from '../../utils/validation.js';
 
 const TEXT_CHANNEL_TYPES = [
     ChannelType.GuildText,
@@ -74,7 +73,15 @@ export default {
         }
 
         const rawMessage = interaction.options.getString('message');
-        const message = sanitizeInput(rawMessage, 2000);
+        // Preserve Discord Markdown and line breaks. sanitizeInput removes all control characters,
+        // including newline characters, which would flatten multi-line /say messages.
+        const message = typeof rawMessage === 'string'
+            ? rawMessage
+                .replace(/\r\n?/g, '\n')
+                .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+                .trim()
+                .slice(0, 2000)
+            : '';
 
         if (!message) {
             return replyUserError(interaction, {
