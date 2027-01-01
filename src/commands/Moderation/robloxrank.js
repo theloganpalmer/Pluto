@@ -48,13 +48,13 @@ export default {
     .addStringOption(o => o.setName('role_id').setDescription('Destination Roblox group role ID').setMaxLength(100).setRequired(true)),
   category: 'Moderation',
   async execute(interaction, _config, client) {
-    const allowed = interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild) || interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageRoles);
-    if (!allowed) return interaction.reply({ content: 'You need Manage Server or Manage Roles to use Roblox ranking.', flags: MessageFlags.Ephemeral });
     const guildId = interaction.guildId, username = interaction.options.getString('username', true).replace(/^@/, ''), roleId = interaction.options.getString('role_id', true);
     const management = await client.db.get(managementKey(guildId), { ranking: { allowedDiscordRoleIds: [] }, roleBinds: [], audit: [] });
     const allowedRoles = management.ranking?.allowedDiscordRoleIds || [];
-    if (allowedRoles.length && !interaction.member?.roles?.cache?.some(role => allowedRoles.includes(role.id))) {
-      return interaction.reply({ content: 'Your Discord roles are not allowed to use the Roblox Ranking Center.', flags: MessageFlags.Ephemeral });
+    const hasConfiguredRole = Boolean(interaction.member?.roles?.cache?.some(role => allowedRoles.includes(role.id)));
+    const hasPermission = Boolean(interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild) || interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageRoles));
+    if (allowedRoles.length ? !hasConfiguredRole : !hasPermission) {
+      return interaction.reply({ content: allowedRoles.length ? 'Your Discord roles are not allowed to use the Roblox Ranking Center.' : 'You need Manage Server or Manage Roles to use Roblox ranking.', flags: MessageFlags.Ephemeral });
     }
     const record = await client.db.get(connectionKey(guildId), null);
     if (!record?.groupId || !record.token) return interaction.reply({ content: 'Connect a Roblox account and group in the Pluto Dashboard first.', flags: MessageFlags.Ephemeral });
